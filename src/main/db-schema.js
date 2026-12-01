@@ -1152,6 +1152,7 @@ const REPLICATED_SETTINGS_KEYS = [
   "feature_services",
   "feature_expiry",
   "inventory_cash_payment",
+  "inventory_daily_products",
   // Nombre visible del Host ("Caja 1"): las cajas lo muestran en sus copias
   // locales de ventas y cortes.
   "host_device_name",

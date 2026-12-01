@@ -1524,7 +1524,11 @@ const AddProductModal = ({
                           {...field}
                           disabled={isCatalogMode}
                           placeholder="780123456789"
-                          aria-invalid={barcodeStatus.type === "active" || !!errors.barcode}
+                          aria-invalid={
+                            barcodeStatus.type === "active" ||
+                            (Boolean(editProduct) && barcodeStatus.type === "inactive") ||
+                            !!errors.barcode
+                          }
                         />
                       </InputGroup>
                       {barcodeStatus.type === "active" && (
@@ -1533,10 +1537,17 @@ const AddProductModal = ({
                         </p>
                       )}
                       {barcodeStatus.type === "inactive" && (
-                        <p className="text-[0.8rem] font-medium text-amber-500">
-                          Existe un producto inactivo con este código; se reactivará al
-                          guardar
-                        </p>
+                        editProduct ? (
+                          <p className="text-[0.8rem] font-medium text-destructive">
+                            Este código pertenece a {barcodeStatus.name || "otro producto"},
+                            que está dado de baja. Para reactivarlo, usa Agregar producto.
+                          </p>
+                        ) : (
+                          <p className="text-[0.8rem] font-medium text-amber-500">
+                            Existe un producto inactivo con este código y se reactivará al
+                            guardar.
+                          </p>
+                        )
                       )}
                       {!wBarcode &&
                         !editProduct &&

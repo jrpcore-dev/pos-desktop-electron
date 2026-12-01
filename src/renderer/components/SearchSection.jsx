@@ -130,7 +130,7 @@ const SearchSection =
                     ? "Código de barras (mín. 5 dígitos)"
                     : "Nombre del producto (mín. 3 caracteres)"
                 }
-                className="h-12 pl-10 pr-14 text-base text-foreground placeholder:text-muted-foreground/80"
+                className="h-14 pl-10 pr-14 text-base text-foreground shadow-[0_3px_6px_-2px_rgba(0,0,0,0.20)] placeholder:text-muted-foreground/80"
               />
               <Kbd className="absolute right-3 top-1/2 -translate-y-1/2">
                 F5

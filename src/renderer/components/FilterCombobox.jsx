@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ArrowUpDown, ChevronsUpDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   Button,
   Label,
@@ -16,7 +17,7 @@ import {
 
 // Filtro con búsqueda (categoría, proveedor…): `options` = [{ id, name }],
 // `value` = id como texto o "" para "todos".
-const FilterCombobox = ({ label, value, options, emptyValue, onChange }) => {
+const FilterCombobox = ({ label, value, options, emptyValue, onChange, disabled, triggerClassName }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   // Si la lista vino undefined (RPC rechazada), no truena el combobox.
@@ -39,8 +40,10 @@ const FilterCombobox = ({ label, value, options, emptyValue, onChange }) => {
           <Button
             variant="outline"
             role="combobox"
+            aria-label={label}
             aria-expanded={open}
-            className="w-full justify-between font-normal"
+            disabled={disabled}
+            className={cn("w-full justify-between font-normal", triggerClassName)}
           >
             {selected ? selected.name : emptyValue}
             {open ? (

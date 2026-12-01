@@ -1096,6 +1096,8 @@ const attachDaySummary = (products) => {
   return products;
 };
 
+const LOW_STOCK_ALERT_SQL = `p.stock <= COALESCE(p.min_stock, 5) AND p.id NOT IN (${smartAlerts.DAILY_PRODUCT_IDS_SQL})`;
+
 ipcMain.handle("get-products", async (event, params) => {
   const {
     search,
@@ -1137,7 +1139,7 @@ ipcMain.handle("get-products", async (event, params) => {
   // reglas que lowStockCount / discountedCount para que lista y número
   // coincidan.
   const STOCK_FILTERS = {
-    low: "p.stock <= COALESCE(p.min_stock, 5)",
+    low: LOW_STOCK_ALERT_SQL,
     discounted: "p.discount_percent > 0",
   };
   const listConditions = STOCK_FILTERS[stock_filter]
@@ -1204,7 +1206,7 @@ ipcMain.handle("get-products", async (event, params) => {
     SELECT
       COUNT(*) as totalCount,
       COALESCE(SUM(p.price * p.stock), 0) as totalValue,
-      SUM(CASE WHEN p.stock <= COALESCE(p.min_stock, 5) THEN 1 ELSE 0 END) as lowStockCount,
+      SUM(CASE WHEN ${LOW_STOCK_ALERT_SQL} THEN 1 ELSE 0 END) as lowStockCount,
       SUM(CASE WHEN p.discount_percent > 0 THEN 1 ELSE 0 END) as discountedCount
     FROM products p WHERE ${statsConditions}
   `,
@@ -1331,7 +1333,7 @@ ipcMain.handle("search-products", async (event, query) => {
         `SELECT p.*, c.name AS category_name,
           CASE
             WHEN p.barcode = ? THEN 0
-            WHEN p.search_name = ? THEN 1
+            WHEN p.search_name = ? OR ((p.search_name IS NULL OR p.search_name = '') AND nomar(p.name) = ?) THEN 1
             WHEN p.barcode LIKE ? THEN 2
             WHEN p.search_name LIKE ? THEN 3
             WHEN p.search_name LIKE ? THEN 4
@@ -1348,6 +1350,7 @@ ipcMain.handle("search-products", async (event, query) => {
             OR p.search_name LIKE ? OR p.search_name LIKE ?
             OR ' ' || p.search_name LIKE ? OR instr(p.search_name, ?) > 1
             OR p.barcode LIKE ?
+            OR ((p.search_name IS NULL OR p.search_name = '') AND instr(nomar(p.name), ?) > 0)
           )
         ORDER BY rank ASC,
           CASE WHEN p.barcode LIKE '200%' THEN 0 ELSE 1 END ASC,
@@ -1357,6 +1360,7 @@ ipcMain.handle("search-products", async (event, query) => {
       .all(
         qRaw,
         n,
+        n,
         `${qRaw}%`,
         `${n} %`,
         `${n}%`,
@@ -1371,6 +1375,7 @@ ipcMain.handle("search-products", async (event, query) => {
         `% ${n}%`,
         n,
         `%${qRaw}%`,
+        n,
         SEARCH_LIMIT,
       );
 
@@ -2057,7 +2062,7 @@ ipcMain.handle("get-low-stock-count", async () => {
   try {
     const { count } = db
       .prepare(
-        "SELECT COUNT(*) AS count FROM products WHERE is_active = 1 AND stock <= COALESCE(min_stock, 5)",
+        `SELECT COUNT(*) AS count FROM products p WHERE p.is_active = 1 AND ${LOW_STOCK_ALERT_SQL}`,
       )
       .get();
     return { success: true, count };
@@ -3471,15 +3476,22 @@ ipcMain.handle("save-setting", async (event, key, value, cashierId) => {
         error: "El rol del dispositivo sólo se cambia desde el asistente de vinculación.",
       };
     }
-    if (key === "inventory_cash_payment") {
+    if (key === "inventory_cash_payment" || key === "inventory_daily_products") {
       const caller = db.prepare(
         "SELECT role FROM cashiers WHERE id = ? AND is_active = 1",
       ).get(rpcContext.currentCashierId() ?? cashierId ?? null);
       if (caller?.role !== "admin") {
         return { success: false, error: "Este ajuste requiere un administrador." };
       }
-      if (value !== "true" && value !== "false") {
+      if (key === "inventory_cash_payment" && value !== "true" && value !== "false") {
         return { success: false, error: "Valor de inventario inválido." };
+      }
+      if (key === "inventory_daily_products") {
+        const ids = JSON.parse(value);
+        if (!Array.isArray(ids) || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) {
+          return { success: false, error: "Lista de productos de compra diaria inválida." };
+        }
+        value = JSON.stringify([...new Set(ids)]);
       }
     }
     // Frontera de validación: la config de impresión se sanitiza aquí —
@@ -5045,12 +5057,12 @@ ipcMain.handle("get-insights", async () => {
   try {
     const rows = db
       .prepare(
-        `SELECT * FROM insights WHERE status = 'unread'
-         ORDER BY created_at DESC LIMIT 30`,
+        `SELECT * FROM insights WHERE status IN ('unread', 'deferred')
+         ORDER BY created_at DESC, id DESC LIMIT 30`,
       )
       .all();
     const unread = db
-      .prepare(`SELECT COUNT(*) as c FROM insights WHERE status = 'unread'`)
+      .prepare(`SELECT COUNT(*) as c FROM insights WHERE status IN ('unread', 'deferred')`)
       .get().c;
     return { success: true, rows, unread };
   } catch (error) {
@@ -5060,6 +5072,12 @@ ipcMain.handle("get-insights", async () => {
 
 ipcMain.handle("mark-insight", async (event, { id, status }) => {
   try {
+    if (status === "deferred") {
+      const result = db.prepare(
+        `UPDATE insights SET status = 'deferred' WHERE id = ? AND status = 'unread'`,
+      ).run(id);
+      return { success: true, updated: result.changes > 0 };
+    }
     db.prepare(`UPDATE insights SET status = ? WHERE id = ?`).run(status, id);
     return { success: true };
   } catch (error) {

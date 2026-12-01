@@ -1772,7 +1772,7 @@ if (e.key === "Tab" && !isEditable) {
         maxSizeFraction={0.6}
         collapsed={!hasCart}
         onResizeEnd={handleCartResize}
-        className="flex flex-col shrink-0 overflow-hidden rounded-lg border border-border bg-card shadow-md"
+        className="flex flex-col shrink-0 overflow-hidden rounded-lg border border-border bg-card shadow-md data-[collapsed]:invisible data-[collapsed]:border-0 data-[collapsed]:shadow-none"
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">

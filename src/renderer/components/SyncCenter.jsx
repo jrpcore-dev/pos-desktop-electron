@@ -63,7 +63,7 @@ const ICONS = {
 };
 
 // ── Aviso flotante ──────────────────────────────────────────────────────────
-export function NoticeCard({ n, onAction, onDismiss, hideIcon = false, children }) {
+export function NoticeCard({ n, onAction, onDismiss, hideIcon = false, hideClose = false, children }) {
   const Icon = ICONS[n.key] || TriangleAlert;
   const [leaving, setLeaving] = useState(false);
   const close = () => {
@@ -114,11 +114,11 @@ export function NoticeCard({ n, onAction, onDismiss, hideIcon = false, children 
           )}
           {n.action && (
             <div className="mt-3 flex items-center gap-2">
-              <Button size="sm" onClick={() => (n.onAction ? n.onAction() : onAction(n))}>
+              <Button size="sm" disabled={n.actionDisabled} onClick={() => (n.onAction ? n.onAction() : onAction(n))}>
                 {n.action}
               </Button>
               {n.secondary && (
-                <Button size="sm" variant="outline" onClick={() => n.onSecondary && n.onSecondary()}>
+                <Button size="sm" variant="outline" disabled={n.actionDisabled} onClick={() => n.onSecondary && n.onSecondary()}>
                   {n.secondary}
                 </Button>
               )}
@@ -134,7 +134,7 @@ export function NoticeCard({ n, onAction, onDismiss, hideIcon = false, children 
             </div>
           )}
         </div>
-        {!n.spin && (
+        {!n.spin && !hideClose && (
           <button
             type="button"
             onClick={close}

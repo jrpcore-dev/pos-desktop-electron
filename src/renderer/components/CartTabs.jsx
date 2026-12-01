@@ -3,6 +3,7 @@ import { Plus, X, ShoppingCart } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { fmtMoney } from "@/utils/format";
+import { Button } from "./ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -16,9 +17,9 @@ const cartLine = (it) => it.price * (it.quantity || 1);
  * Barra de ventas (h-16) sobre el panel del carrito.
  * - Rótulo "VENTAS" + separador vertical: la barra se lee como chrome de
  *   instrumento en vez de una tira plana.
- * - Pestaña activa despega (-translate-y-0.5) con sombra corta y ring.
+ * - La pestaña activa se eleva y tiene sombra.
  * - Badge de contador + subtotal en TODAS las pestañas (tabular-nums).
- * - "Nueva" a la derecha, elevación solo en hover.
+ * - "Nueva" a la derecha con el estilo principal de la terminal.
  * - Scroll: la rueda del ratón se convierte a eje X y el borde derecho se
  *   funde mientras haya pestañas fuera de vista (la barra se oculta a propósito).
  * - Sin leyenda de atajos: el keydown de la terminal NO implementa Alt+F ni
@@ -70,8 +71,7 @@ export const CartTabs = React.memo(
             Ventas
           </span>
 
-          {/* py-1 = colchón vertical: sin él, `overflow-x-auto` recorta la
-              pestaña activa cuando se despega (-translate-y-0.5). */}
+          {/* El espacio interior deja visibles las sombras dentro del área desplazable. */}
           <div
             ref={stripRef}
             role="tablist"
@@ -79,7 +79,7 @@ export const CartTabs = React.memo(
             onScroll={syncScrollHint}
             onWheel={handleWheel}
             className={cn(
-              "no-scrollbar flex min-w-0 flex-1 select-none items-center gap-1.5 overflow-x-auto py-1",
+              "no-scrollbar flex min-w-0 flex-1 select-none items-center gap-1.5 overflow-x-auto px-1 py-2",
               canScrollRight &&
                 "[mask-image:linear-gradient(to_right,#000_calc(100%_-_32px),transparent)] [-webkit-mask-image:linear-gradient(to_right,#000_calc(100%_-_32px),transparent)]",
             )}
@@ -109,10 +109,10 @@ export const CartTabs = React.memo(
                     }
                   }}
                   className={cn(
-                    "group flex h-11 max-w-[220px] shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm transition-all duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                    "group flex h-11 max-w-[220px] shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm transition-all duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                     active
-                      ? "border-primary/50 bg-background font-semibold text-foreground shadow-[0_3px_6px_-2px_rgba(0,0,0,0.20)] ring-1 ring-inset ring-primary/20 -translate-y-0.5"
-                      : "border-transparent bg-transparent font-medium text-muted-foreground hover:bg-background/70 hover:text-foreground",
+                      ? "-translate-y-0.5 bg-[color-mix(in_srgb,var(--color-background),var(--color-card)_80%)] font-semibold text-foreground shadow-[inset_3px_0_0_var(--color-primary),0_3px_6px_-2px_rgba(0,0,0,0.20)]"
+                      : "bg-transparent font-medium text-muted-foreground hover:bg-background/70 hover:text-foreground",
                   )}
                 >
                   <ShoppingCart
@@ -174,14 +174,14 @@ export const CartTabs = React.memo(
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
+              <Button
                 type="button"
                 onClick={onNewSale}
-                className="flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 text-sm font-semibold text-primary shadow-sm transition-all duration-150 motion-reduce:transition-none hover:-translate-y-px hover:border-primary/70 hover:bg-primary/15 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-10 shrink-0 -translate-y-0.5 gap-1.5 rounded-xl px-2.5 text-sm font-semibold shadow-[0_2px_0_rgba(0,0,0,0.18),0_5px_10px_rgba(0,0,0,0.28)] transition-all hover:-translate-y-1 hover:shadow-lg active:translate-y-0 active:shadow-sm motion-reduce:transition-none"
               >
-                <Plus size={16} aria-hidden />
+                <Plus aria-hidden="true" />
                 Nueva
-              </button>
+              </Button>
             </TooltipTrigger>
             <TooltipContent>Nueva venta rápida</TooltipContent>
           </Tooltip>

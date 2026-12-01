@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { MessageCircle, Printer, ShoppingBasket } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -255,6 +256,7 @@ export function PurchaseSuggestions({ className }) {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [runKey, setRunKey] = useState(0);
+  const location = useLocation();
 
   const load = useCallback(async () => {
     try {
@@ -270,6 +272,10 @@ export function PurchaseSuggestions({ className }) {
   useEffect(() => {
     load();
   }, [load]);
+  // El aviso "Pedido sugerido" de la campana abre aquí la lista completa.
+  useEffect(() => {
+    if (location.state?.openPurchaseSuggestions) setOpen(true);
+  }, [location.state]);
   // Una venta o una entrada de mercancía cambian lo que hay que pedir.
   useDbChanges(load, ["products", "sales", "suppliers"]);
 

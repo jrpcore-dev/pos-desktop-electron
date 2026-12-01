@@ -558,7 +558,8 @@ const startServer = async (
 
   app.post("/api/products", protect(scopeDefs.SCOPE.CATALOG_WRITE), requireProtocolWrite, safe(idempotent("POST /api/products", (req) => {
     const { barcode, name, cost_price, price, sale_unit, category_id, min_stock, stock, box_qty, box_price } = req.body;
-    if (!name) return { status: 400, body: { success: false, error: "Nombre requerido" } };
+    const productName = typeof name === "string" ? name.trim() : "";
+    if (!productName) return { status: 400, body: { success: false, error: "Nombre requerido" } };
 
     const exists = db.prepare("SELECT id FROM products WHERE barcode = ?").get(barcode);
     if (exists) return { status: 409, body: { success: false, error: "Ya existe un producto con ese código" } };
@@ -575,11 +576,12 @@ const startServer = async (
         : Math.max(1, Math.floor(stockNum * 0.4));
 
     const result = db.prepare(`
-      INSERT INTO products (barcode, name, cost_price, price, sale_unit, stock, category_id, min_stock, is_active, box_qty, box_price)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      INSERT INTO products (barcode, name, search_name, cost_price, price, sale_unit, stock, category_id, min_stock, is_active, box_qty, box_price)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     `).run(
       barcode || null,
-      name.trim(),
+      productName,
+      nomarize(productName),
       cost_price || 0,
       price || 0,
       sale_unit || "piece",
@@ -591,6 +593,7 @@ const startServer = async (
     );
 
     const product = db.prepare("SELECT id, barcode, name, price, stock, cost_price, sale_unit, box_qty, box_price, pack_qty, pack_price FROM products WHERE id = ?").get(result.lastInsertRowid);
+    if (typeof onDataChanged === "function") onDataChanged(["products"], {});
     return { status: 200, body: { success: true, product, message: "Producto registrado correctamente" } };
   })));
 

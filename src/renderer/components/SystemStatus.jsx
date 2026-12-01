@@ -64,7 +64,7 @@ function StateTile({ icon: Icon, label, status, tone, onClick, title, dot = true
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex min-w-0 flex-col rounded-md px-2.5 py-2 text-left",
+        "flex min-w-0 flex-col rounded-md border border-border/70 px-2.5 py-2 text-left shadow-sm",
         onClick &&
           "cursor-pointer transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
       )}
@@ -75,7 +75,7 @@ function StateTile({ icon: Icon, label, status, tone, onClick, title, dot = true
       </span>
       <span
         className={cn(
-          "mt-1 flex items-center gap-1.5 pl-6 text-[11px] font-semibold whitespace-nowrap",
+          "mt-1 flex w-full items-center justify-center gap-1.5 text-center text-[11px] font-semibold",
           tone === "ok" && "text-success",
           tone === "warn" && "text-warning",
           tone === "err" && "text-destructive",
@@ -167,7 +167,7 @@ const openRegister = () => {
             {isOpen ? "Caja abierta" : "Caja cerrada"}
           </span>
 
-          {/* Estado del servidor y la báscula, siempre a la vista */}
+          {/* Indicadores de los equipos disponibles en esta caja. */}
           <span className="h-4 w-px shrink-0 bg-border" />
           <Hint
             side="bottom"
@@ -226,7 +226,14 @@ const openRegister = () => {
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" sideOffset={6} className="w-80 p-0">
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        className={cn(
+          "max-w-[calc(100vw-1rem)] rounded-xl p-0",
+          scaleEnabled ? "w-80" : "w-64",
+        )}
+      >
         {isOpen ? (
           <>
             <div className="flex items-center justify-between gap-2 px-3 py-2">
@@ -308,7 +315,7 @@ const openRegister = () => {
 
         <Divider />
 
-        <div className="p-1.5">
+        <div className="p-2">
           {/* Sin Host, ventas pendientes y datos viejos tienen sus propios avisos
               (SyncCenter: indicador en la barra y avisos flotantes). */}
           {!hostStatus && !serverRunning && (
@@ -321,7 +328,7 @@ const openRegister = () => {
               </p>
             </div>
           )}
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className={cn("grid gap-1.5", scaleEnabled ? "grid-cols-3" : "grid-cols-2")}>
             <StateTile
               icon={hostStatus ? Wifi : Server}
               label={hostStatus ? "Host" : "Servidor"}
@@ -355,7 +362,7 @@ const openRegister = () => {
                 status={scaleConnected ? "Conectada" : "Desconectada"}
                 tone={scaleConnected ? "ok" : "neutral"}
                 onClick={openScale}
-                title={scaleConnected ? "Báscula conectada" : "Conectar báscula"}
+                title={scaleConnected ? "Probar o cambiar báscula" : "Conectar báscula"}
               />
             )}
             <StateTile

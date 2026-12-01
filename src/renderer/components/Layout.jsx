@@ -46,6 +46,7 @@ import {
 } from "react-router-dom";
 import { useCashier } from "../contexts/CashierContext";
 import InsightItem, { ACTIONABLE_TYPES } from "./InsightItem";
+import { useToast } from "./ToastProvider";
 import { Hint } from "./ui/hint";
 import { useFeatures } from "../lib/useFeatures";
 import { useDbChanges } from "../lib/useDbChanges";
@@ -83,7 +84,7 @@ import { ConfirmDialog } from "./ui/confirm";
 import { Kbd } from "./ui/kbd";
 import RouteShellSkeleton from "./RouteShellSkeleton";
 import SystemStatus from "./SystemStatus";
-import SyncCenter, { SyncBellSection, markSyncRead, useSyncSaved } from "./SyncCenter";
+import SyncCenter, { NoticeCard, SyncBellSection, markSyncRead, useSyncSaved } from "./SyncCenter";
 import { Label } from "./ui/label";
 import {
   Select,
@@ -306,6 +307,7 @@ function StatusDot({ ok, pulse, tone }) {
 /* ──────────────────────────────────────────────────────────── */
 
 const Layout = () => {
+  const notify = useToast();
   const [sideWidth, setSideWidth] = useState(readSidebarWidth);
   // Mientras se arrastra no hay transición (sigue al cursor sin retraso).
   const [resizing, setResizing] = useState(false);
@@ -390,6 +392,11 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [insights, setInsights] = useState([]);
   const [insightsUnread, setInsightsUnread] = useState(0);
+  const [savingStockNotice, setSavingStockNotice] = useState(false);
+  const stockNotice = insights.find((insight) =>
+    insight.status === "unread" &&
+    (insight.type === "stock_depleted" || insight.type === "stock_selling_fast"),
+  );
   // Avisos de sincronización de la caja que se cerraron: viven en la campana.
   const syncSaved = useSyncSaved();
   const syncUnread = syncSaved.filter((n) => n.unread).length;
@@ -671,21 +678,27 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
     };
   }, []);
 
+  const loadInsights = useCallback(async () => {
+    if (!isVisibleRef.current) return;
+    try {
+      const res = await window.api.invoke("get-insights");
+      if (res?.success) {
+        setInsights(res.rows || []);
+        setInsightsUnread(res.unread || 0);
+      }
+    } catch {}
+  }, []);
+  useDbChanges(loadInsights, ["sales"]);
+
   useEffect(() => {
-    const loadInsights = async () => {
-      if (!isVisibleRef.current) return;
-      try {
-        const res = await window.api.invoke("get-insights");
-        if (res?.success) {
-          setInsights(res.rows || []);
-          setInsightsUnread(res.unread || 0);
-        }
-      } catch {}
-    };
     loadInsights();
     const interval = setInterval(loadInsights, 60000);
-    return () => clearInterval(interval);
-  }, []);
+    window.addEventListener("sale-registered", loadInsights);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("sale-registered", loadInsights);
+    };
+  }, [loadInsights]);
 
   // 3d · única fuente de verdad del badge de stock bajo. Se refresca por
   // temporizador (respaldo), por venta local y —nuevo— por `db-changed`, así
@@ -697,7 +710,7 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
       setLowStockCount(res.count || 0);
     } catch {}
   }, []);
-  useDbChanges(loadLowStock, ["products"]);
+  useDbChanges(loadLowStock, ["products", "settings"]);
 
   useEffect(() => {
     loadLowStock();
@@ -991,24 +1004,45 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
     if (today.success) setTodayTasksCount(today.tasks.length);
   };
 
-  // Quita un aviso resuelto (acción aplicada o descartado) de la bandeja.
+  // Quita un aviso leído o resuelto de la bandeja.
   const removeInsight = useCallback((id) => {
     setInsights((prev) => prev.filter((x) => x.id !== id));
     setInsightsUnread((n) => Math.max(0, n - 1));
   }, []);
 
   const [insightsRefreshing, setInsightsRefreshing] = useState(false);
-  // Descarta todos los avisos visibles (no aplica acciones).
-  const dismissAllInsights = useCallback(async () => {
-    const ids = insights.map((i) => i.id);
-    for (const id of ids) {
-      try {
-        await window.api.invoke("insight-action", { insightId: id, action: "dismiss" });
-      } catch {}
+  const markInsightRead = useCallback(async (id) => {
+    const res = await window.api.invoke("mark-insight", { id, status: "read" });
+    if (!res?.success) throw new Error(res?.error || "No se pudo marcar el aviso como leído.");
+    removeInsight(id);
+  }, [removeInsight]);
+
+  const markVisibleInsightsRead = useCallback(async () => {
+    await Promise.allSettled(insights.map((insight) => markInsightRead(insight.id)));
+  }, [insights, markInsightRead]);
+
+  const respondToStockNotice = async (id, read) => {
+    setSavingStockNotice(true);
+    try {
+      if (read) {
+        await markInsightRead(id);
+      } else {
+        const res = await window.api.invoke("mark-insight", { id, status: "deferred" });
+        if (!res?.success) throw new Error(res?.error || "No se pudo guardar el aviso.");
+        if (res.updated === false) {
+          await loadInsights();
+          return;
+        }
+        setInsights((previous) => previous.map((insight) =>
+          insight.id === id ? { ...insight, status: "deferred" } : insight,
+        ));
+      }
+    } catch (error) {
+      notify(error?.message || "No se pudo guardar el aviso.", "error");
+    } finally {
+      setSavingStockNotice(false);
     }
-    setInsights([]);
-    setInsightsUnread(0);
-  }, [insights]);
+  };
 
   const handleRefreshPulse = useCallback(async () => {
     setInsightsRefreshing(true);
@@ -1477,15 +1511,18 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                   </button>
                 </PopoverTrigger>
                 </Hint>
-                <PopoverContent align="end" sideOffset={8} className="w-[400px] overflow-hidden p-0">
+                <PopoverContent align="end" sideOffset={8} className="flex max-h-[var(--radix-popover-content-available-height)] w-[460px] max-w-[var(--radix-popover-content-available-width)] flex-col overflow-hidden rounded-xl p-0 shadow-lg">
                   {/* Encabezado: título, contador y acciones rápidas */}
-                  <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+                  <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3">
                     <Bell className="size-4 text-muted-foreground" />
                     <span className="text-sm font-semibold text-foreground">
                       Avisos del negocio
                     </span>
                     {insightsUnread > 0 && (
-                      <span className="rounded-full bg-primary px-1.5 py-px text-[11px] font-bold text-primary-foreground tabular-nums">
+                      <span
+                        aria-label={`${insightsUnread} ${insightsUnread === 1 ? "aviso sin leer" : "avisos sin leer"}`}
+                        className="rounded-full bg-primary px-1.5 py-px text-[11px] font-bold text-primary-foreground tabular-nums"
+                      >
                         {insightsUnread}
                       </span>
                     )}
@@ -1502,11 +1539,11 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                         </button>
                       </Hint>
                       {insights.length > 0 && (
-                        <Hint label="Descartar todos">
+                        <Hint label="Marcar avisos visibles como leídos">
                           <button
                             type="button"
-                            aria-label="Descartar todos los avisos"
-                            onClick={dismissAllInsights}
+                            aria-label="Marcar avisos visibles como leídos"
+                            onClick={markVisibleInsightsRead}
                             className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           >
                             <CheckCheck className="size-4" />
@@ -1524,7 +1561,7 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                     }}
                   />
                   {insights.length > 0 ? (
-                    <div className="max-h-[460px] overflow-y-auto">
+                    <div className="min-h-0 max-h-[540px] overflow-y-auto bg-muted/25 pb-3">
                       {[
                         {
                           label: "Requieren acción",
@@ -1536,12 +1573,15 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                         },
                       ]
                         .filter((g) => g.items.length > 0)
-                        .map((g, gi) => (
-                          <section key={g.label} className={cn(gi > 0 && "border-t border-border")}>
-                            <p className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        .map((g) => (
+                          <section key={g.label} className="px-3 pt-3">
+                            <p className="flex items-center gap-1.5 px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                               {g.label}
+                              <span className="rounded-full bg-muted px-1.5 py-px text-[10px] font-bold tracking-normal text-muted-foreground tabular-nums">
+                                {g.items.length}
+                              </span>
                             </p>
-                            <ul className="divide-y divide-border/60">
+                            <ul className="grid gap-2">
                               {g.items.map((ins) => (
                                 <InsightItem
                                   key={ins.id}
@@ -1549,6 +1589,7 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                                   isAdmin={cashier?.role === "admin"}
                                   cashierId={cashier?.id}
                                   onResolved={removeInsight}
+                                  onMarkRead={markInsightRead}
                                   onOpenProduct={(productId, focus) => {
                                     setInsightsOpen(false);
                                     navigate("/inventory", {
@@ -1563,6 +1604,15 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                                     removeInsight(item.id);
                                     setInsightsOpen(false);
                                     navigate(item.route || "/reports");
+                                  }}
+                                  onOpenPurchaseList={async (item) => {
+                                    await window.api.invoke("mark-insight", {
+                                      id: item.id,
+                                      status: "actioned",
+                                    });
+                                    removeInsight(item.id);
+                                    setInsightsOpen(false);
+                                    navigate("/reports", { state: { openPurchaseSuggestions: true } });
                                   }}
                                 />
                               ))}
@@ -1606,6 +1656,23 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
             {/* Caja · sincronización: sólo aparece si hay algo que saber */}
             <SyncCenter>
               {location.pathname === "/" && <WhatsNewCard />}
+              {stockNotice && (
+                <NoticeCard
+                  key={stockNotice.id}
+                  hideClose
+                  n={{
+                    key: stockNotice.type,
+                    tone: stockNotice.type === "stock_depleted" ? "destructive" : "warning",
+                    title: stockNotice.title,
+                    body: stockNotice.body,
+                    action: "Entendido",
+                    secondary: "Ver después",
+                    actionDisabled: savingStockNotice,
+                    onAction: () => respondToStockNotice(stockNotice.id, true),
+                    onSecondary: () => respondToStockNotice(stockNotice.id, false),
+                  }}
+                />
+              )}
             </SyncCenter>
             {/* Versión nueva de la app: sólo aparece si la hay */}
             <UpdateButton />
@@ -1844,7 +1911,7 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
         {/* ─── BÁSCULA ─── */}
         {scaleEnabled && (
-        <Modal open={scaleDialogOpen} onClose={() => setScaleDialogOpen(false)}>
+        <Modal open={scaleDialogOpen} onClose={() => setScaleDialogOpen(false)} className="max-w-sm">
           <ModalHeader>
             <Scale
               size={20}
@@ -2042,12 +2109,12 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
               )}
             </div>
           </ModalBody>
-          <ModalFooter>
+          <ModalFooter className="flex-wrap items-center justify-end">
             {scaleConnected ? (
               <>
                 <Btn
                   variant="ghost"
-                  className="mr-auto text-destructive hover:text-destructive"
+                  className="mr-auto shrink-0 text-destructive hover:text-destructive"
                   onClick={handleDisconnectScale}
                 >
                   Desconectar

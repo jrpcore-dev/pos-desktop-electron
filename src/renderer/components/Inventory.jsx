@@ -819,7 +819,7 @@ const Inventory = () => {
       fetchStats();
       fetchSuppliers();
     },
-    ["products", "product_prices", "categories", "suppliers"],
+    ["products", "product_prices", "categories", "suppliers", "settings"],
   );
 
   useEffect(() => {

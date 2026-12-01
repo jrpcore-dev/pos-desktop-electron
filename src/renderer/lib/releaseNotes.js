@@ -5,6 +5,36 @@ export const installedVersion = version;
 // Agrega las notas con la misma versión que se publicará en package.json.
 export const releaseNotes = [
   {
+    version: "2.1.6",
+    changes: [
+      {
+        title: "Menos avisos para productos de compra diaria",
+        description:
+          "En Configuración → Inventario, agrega productos de compra diaria, como la tortilla, para que no cuenten en Stock bajo aunque se agoten. Búscalos por nombre o código, o agrega los productos de una categoría o proveedor. Puedes recorrer los resultados con las flechas y agregar con Enter.",
+      },
+      {
+        title: "Avisos del negocio más fáciles de revisar",
+        description:
+          "Cada aviso tiene su propia tarjeta y se puede marcar como leído. Las listas de Stock sin movimiento y Pedido sugerido muestran tres productos por página, con los controles arriba de la tabla.",
+      },
+      {
+        title: "Personaliza los productos más vendidos",
+        description:
+          "Quita del Top los productos que no quieras ver durante la semana. Los demás se recorren y los productos fijados siguen disponibles en su pestaña.",
+      },
+      {
+        title: "Pedido sugerido por proveedor",
+        description:
+          "Consulta la existencia y para cuántos días alcanza. Abre la lista de compra completa en Reportes para revisar las cantidades sugeridas según las fechas de entrega.",
+      },
+      {
+        title: "Avisos de venta rápida y producto agotado",
+        description:
+          "Recibe un aviso en pantalla cuando un producto se vende rápido o se agota al cobrar. Elige Entendido para marcarlo como leído o Ver después para dejarlo en la campana.",
+      },
+    ],
+  },
+  {
     version: "2.1.5",
     revision: "aviso-compacto",
     changes: [

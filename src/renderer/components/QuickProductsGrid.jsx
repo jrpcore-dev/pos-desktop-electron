@@ -14,12 +14,14 @@ import {
 } from "./ui/dialog";
 import { cn } from "@/lib/utils";
 import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 import { Hint } from "./ui/hint";
 import { InitialsAvatar } from "./ui/initials-avatar";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { fmtMoney } from "@/utils/format";
 import { isContainerUnit, unitLabels } from "../utils/unitLabels";
 import { promoInfo } from "../utils/cartMath";
+import { mxToday } from "../utils/dateUtils";
 
 const GRID_CLS = {
   compact: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-3",
@@ -28,7 +30,26 @@ const GRID_CLS = {
 
 const STORAGE_KEY = "quickAccessIds";
 const TAB_STORAGE_KEY = "quickAccessTab";
+const TOP_HIDDEN_STORAGE_KEY = "quickAccessHiddenTop";
 const TOP_LIMIT = 8;
+
+const currentWeek = () => {
+  const monday = new Date(`${mxToday()}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  return monday.toISOString().slice(0, 10);
+};
+
+const readHiddenTop = () => {
+  const week = currentWeek();
+  try {
+    const saved = JSON.parse(localStorage.getItem(TOP_HIDDEN_STORAGE_KEY));
+    const ids = saved?.ids ?? saved?.slots;
+    if (saved?.week === week && Array.isArray(ids)) return { week, ids: ids.filter(Boolean) };
+  } catch {
+    /* ignore */
+  }
+  return { week, ids: [] };
+};
 
 const TABS = [
   { id: "top", label: "Más vendidos" },
@@ -89,6 +110,7 @@ const QuickProductsGrid = React.memo(
   ({ onAddProduct, onOpenServicios, compact = false }) => {
     const [products, setProducts] = useState(null);
     const [favorites, setFavorites] = useState(readFavorites);
+    const [hiddenTop, setHiddenTop] = useState(readHiddenTop);
     const [tab, setTab] = useState(readTab);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [query, setQuery] = useState("");
@@ -112,6 +134,26 @@ const QuickProductsGrid = React.memo(
       setFavorites(next);
       writeFavorites(next);
     };
+
+    const removeTop = (id) => {
+      const week = currentWeek();
+      const ids = hiddenTop.week === week ? hiddenTop.ids : [];
+      const next = { week, ids: [...ids, id] };
+      setHiddenTop(next);
+      try {
+        localStorage.setItem(TOP_HIDDEN_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+    };
+
+    useEffect(() => {
+      const interval = setInterval(() => {
+        const week = currentWeek();
+        setHiddenTop((previous) => previous.week === week ? previous : { week, ids: [] });
+      }, 60_000);
+      return () => clearInterval(interval);
+    }, []);
 
     // Devuelve el foco al buscador: el lector de códigos escribe como teclado
     // y no debe caer en la pestaña recién tocada.
@@ -146,15 +188,14 @@ const QuickProductsGrid = React.memo(
             .filter((p) => p?.id && Number(p.total_sold) > 0)
             .slice(0, TOP_LIMIT)
             .map((p) => ({ ...normalize(p), isTop: true }));
-          const topIds = new Set(top.map((p) => p.id));
           const map = {};
           if (Array.isArray(favRes)) favRes.forEach((p) => { if (p?.id) map[p.id] = p; });
           const pinned = favorites
-            .filter((id) => map[id] && !topIds.has(id))
+            .filter((id) => map[id])
             .map((id) => normalize(map[id]));
-          setProducts([...top, ...pinned]);
+          setProducts({ top, pinned });
         } catch {
-          if (!cancelled) setProducts([]);
+          if (!cancelled) setProducts({ top: [], pinned: [] });
         }
       })();
       return () => { cancelled = true; };
@@ -198,11 +239,13 @@ const QuickProductsGrid = React.memo(
       }
     };
 
-    const byId = new Map((products || []).map((p) => [p.id, p]));
+    const top = (products?.top || []).filter((p) => !hiddenTop.ids.includes(p.id));
+    const topIds = new Set(top.map((p) => p.id));
+    const pinned = products?.pinned || [];
     const groups = {
-      top: (products || []).filter((p) => p.isTop),
-      pinned: favorites.map((id) => byId.get(id)).filter(Boolean),
-      all: products || [],
+      top,
+      pinned,
+      all: [...top, ...pinned.filter((p) => !topIds.has(p.id))],
     };
     const visible = groups[tab];
 
@@ -225,19 +268,28 @@ const QuickProductsGrid = React.memo(
           </Tabs>
           <div className="flex items-center justify-end gap-1.5">
             <Hint label="Fijar producto a accesos rápidos">
-            <button type="button" onClick={() => setPickerOpen(true)}
-              className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-md border border-border bg-muted px-2.5 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Plus size={14} />
-              Agregar
-            </button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPickerOpen(true)}
+                className="h-9"
+              >
+                <Plus aria-hidden="true" />
+                Agregar
+              </Button>
             </Hint>
             {onOpenServicios && (
               <Hint label="Recargas y pagos de servicios">
-              <button type="button" onClick={onOpenServicios}
-                className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2.5 text-xs font-semibold text-primary transition-all duration-150 hover:border-primary/70 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <Zap size={14} aria-hidden />
-                Servicios
-              </button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onOpenServicios}
+                  className="h-9 shadow-md"
+                >
+                  <Zap aria-hidden="true" />
+                  Servicios
+                </Button>
               </Hint>
             )}
           </div>
@@ -262,6 +314,10 @@ const QuickProductsGrid = React.memo(
         ) : (
           <div className={cn("grid w-full gap-2.5", GRID_CLS[compact ? "compact" : "default"])}>
             {visible.map((p) => {
+              const canRemove = tab === "pinned" || p.isTop;
+              const removeLabel = tab === "pinned"
+                ? "Quitar de accesos rápidos"
+                : "Quitar de Más vendidos esta semana";
               const promo = promoInfo(p, 1);
               const finalPrice = promo.unit;
               const hasPromo = promo.applied || (p.discount_percent || 0) > 0;
@@ -271,7 +327,7 @@ const QuickProductsGrid = React.memo(
                 <div
                   key={p.id}
                   onClick={() => onAddProduct(p)}
-                  className="group relative flex h-[6.5rem] w-full cursor-pointer select-none items-center gap-3 overflow-hidden rounded-xl border border-border bg-card p-2.5 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg active:translate-y-0 active:scale-[0.985] active:shadow-sm"
+                  className="group relative flex h-[6.5rem] w-full cursor-pointer select-none items-center gap-3 overflow-hidden rounded-xl border border-border/70 bg-card p-2.5 text-left shadow-[0_3px_6px_-2px_rgba(0,0,0,0.20)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md active:translate-y-0 active:scale-[0.985] active:shadow-sm"
                 >
                   {/* Foto del producto; sin foto, iniciales con la paleta de marca. */}
                   <div className="relative shrink-0">
@@ -289,17 +345,20 @@ const QuickProductsGrid = React.memo(
                     />
                   )}
                   {tab === "all" && p.isTop && (
-                    <span className="absolute left-0.5 top-0.5 inline-flex items-center gap-0.5 rounded-md bg-warning px-1 py-px text-[10px] font-bold text-warning-foreground shadow-sm">
-                      <Flame size={10} aria-hidden />
+                    <Badge
+                      variant="warning"
+                      className="pointer-events-none absolute left-0.5 top-0.5 border-card/80 px-1.5 py-0 font-bold leading-4 shadow-sm"
+                    >
+                      <Flame aria-hidden="true" />
                       Top
-                    </span>
+                    </Badge>
                   )}
                   </div>
                   <div className="flex h-full min-w-0 flex-1 flex-col justify-between py-0.5">
                     <span
                       className={cn(
                         "line-clamp-2 text-sm font-semibold leading-tight text-foreground",
-                        tab === "pinned" && "pr-5",
+                        canRemove && "pr-5",
                       )}
                     >
                       {p.name}
@@ -332,13 +391,21 @@ const QuickProductsGrid = React.memo(
                       ) : null}
                     </div>
                   </div>
-                  {tab === "pinned" && (
-                  <Hint label="Quitar de accesos rápidos">
+                  {canRemove && (
+                  <Hint label={removeLabel}>
                     <button
                       type="button"
-                      onClick={(e) => removeFavorite(e, p.id)}
+                      onClick={(e) => {
+                        if (tab === "pinned") {
+                          removeFavorite(e, p.id);
+                        } else {
+                          e.stopPropagation();
+                          document.getElementById("barcode-input")?.focus();
+                          removeTop(p.id);
+                        }
+                      }}
                       onPointerDown={(e) => e.stopPropagation()}
-                      aria-label="Quitar de accesos rápidos"
+                      aria-label={`${removeLabel}: ${p.name}`}
                       className="absolute right-1.5 top-1.5 z-30 inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
                     >
                       <X size={14} />

@@ -59,7 +59,7 @@ export function WhatsNewCard() {
       }}
     >
       <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[13px] leading-snug text-muted-foreground">
-        {currentRelease.changes.map(({ title }) => <li key={title}>{title}</li>)}
+        {currentRelease.changes.slice(0, 3).map(({ title }) => <li key={title}>{title}</li>)}
       </ul>
     </NoticeCard>
   );

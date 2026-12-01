@@ -47,6 +47,7 @@ import { ConfirmDialog } from "@/components/ui/confirm";
 import { Hint } from "@/components/ui/hint";
 import { useCashier } from "../contexts/CashierContext";
 import AdminUnlock from "./AdminUnlock";
+import DailyStockProducts from "./DailyStockProducts";
 import {
   Dialog,
   DialogContent,
@@ -113,7 +114,7 @@ const TABS_META = {
   inventory: {
     icon: Package,
     title: "Inventario",
-    description: "Ajustes para las entradas de mercancía.",
+    description: "Entradas de mercancía y avisos de stock bajo.",
   },
   features: {
     icon: Blocks,
@@ -719,7 +720,7 @@ function ConfigurationScreen() {
   });
   const [savedFeatureFlags, setSavedFeatureFlags] = useState(featureFlags);
   const [savingFeatures, setSavingFeatures] = useState(false);
-  const [stockCashPayment, setStockCashPayment] = useState({ enabled: false });
+  const [stockCashPayment, setStockCashPayment] = useState({ enabled: false, dailyProducts: [] });
   const [savedStockCashPayment, setSavedStockCashPayment] = useState(stockCashPayment);
   const [savingInventory, setSavingInventory] = useState(false);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -750,7 +751,12 @@ function ConfigurationScreen() {
           if (k === "stockCashPayment") continue;
           flags[k] = k === "promos" ? s[key] === "true" : s[key] !== "false";
         }
-        const inventory = { enabled: s[FEATURE_KEYS.stockCashPayment] === "true" };
+        let dailyProducts = [];
+        try {
+          const ids = JSON.parse(s.inventory_daily_products ?? "[]");
+          if (Array.isArray(ids)) dailyProducts = ids.filter((id) => Number.isSafeInteger(id) && id > 0);
+        } catch {}
+        const inventory = { enabled: s[FEATURE_KEYS.stockCashPayment] === "true", dailyProducts };
         setStockCashPayment(inventory);
         setSavedStockCashPayment(inventory);
         setFeatureFlags(flags);
@@ -842,15 +848,23 @@ function ConfigurationScreen() {
     if (!isAdmin) return false;
     setSavingInventory(true);
     try {
-      const result = await window.api.invoke(
-        "save-setting",
-        FEATURE_KEYS.stockCashPayment,
-        String(stockCashPayment.enabled),
-        cashier?.id,
-      );
-      if (!result?.success) throw new Error(result?.error || "No se pudo guardar el ajuste.");
-      setSavedStockCashPayment(stockCashPayment);
-      window.dispatchEvent(new Event(FEATURES_EVENT));
+      if (stockCashPayment.enabled !== savedStockCashPayment.enabled) {
+        const result = await window.api.invoke(
+          "save-setting",
+          FEATURE_KEYS.stockCashPayment,
+          String(stockCashPayment.enabled),
+          cashier?.id,
+        );
+        if (!result?.success) throw new Error(result?.error || "No se pudo guardar el ajuste.");
+        setSavedStockCashPayment((previous) => ({ ...previous, enabled: stockCashPayment.enabled }));
+        window.dispatchEvent(new Event(FEATURES_EVENT));
+      }
+      const dailyProducts = JSON.stringify(stockCashPayment.dailyProducts);
+      if (dailyProducts !== JSON.stringify(savedStockCashPayment.dailyProducts)) {
+        const result = await window.api.invoke("save-setting", "inventory_daily_products", dailyProducts, cashier?.id);
+        if (!result?.success) throw new Error(result?.error || "No se pudo guardar la lista de productos.");
+        setSavedStockCashPayment((previous) => ({ ...previous, dailyProducts: stockCashPayment.dailyProducts }));
+      }
       notify("Ajustes de inventario guardados.", "success");
       return true;
     } catch (err) {
@@ -2324,13 +2338,20 @@ function ConfigurationScreen() {
               {activeTab === "pos" && renderPosTab()}
               {activeTab === "about" && <AboutVendia isBoxDevice={isBoxDevice} />}
               {activeTab === "inventory" && !tabHidden && (
-                <ToggleBlock
-                  title="Permitir registrar salidas de efectivo al agregar stock"
-                  description="Permite registrar el costo de la mercancía como una salida de efectivo del turno. Si está apagado, usa Retiro de efectivo para registrar esas salidas."
-                  checked={stockCashPayment.enabled}
-                  onCheckedChange={(enabled) => setStockCashPayment({ enabled })}
-                  disabled={!prefsLoaded || savingInventory}
-                />
+                <>
+                  <ToggleBlock
+                    title="Permitir registrar salidas de efectivo al agregar stock"
+                    description="Permite registrar el costo de la mercancía como una salida de efectivo del turno. Si está apagado, usa Retiro de efectivo para registrar esas salidas."
+                    checked={stockCashPayment.enabled}
+                    onCheckedChange={(enabled) => setStockCashPayment((previous) => ({ ...previous, enabled }))}
+                    disabled={!prefsLoaded || savingInventory}
+                  />
+                  <DailyStockProducts
+                    ids={stockCashPayment.dailyProducts}
+                    onChange={(dailyProducts) => setStockCashPayment((previous) => ({ ...previous, dailyProducts }))}
+                    disabled={!prefsLoaded || savingInventory}
+                  />
+                </>
               )}
               {activeTab === "features" && !tabHidden && renderFeaturesTab()}
               {activeTab === "mobile" && !tabHidden && renderMobileTab()}

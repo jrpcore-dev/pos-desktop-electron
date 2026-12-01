@@ -18,6 +18,7 @@
 
 const crypto = require("crypto");
 const credit = require("./credit");
+const { recordSaleStockAlerts } = require("./smart-alerts");
 
 const MAX_CART_LINES = 500;
 const KNOWN_UNITS = ["piece", "weight", "box", "package", "boxpack"];
@@ -411,6 +412,7 @@ const createSaleTx = (
   const getStockStmt = db.prepare("SELECT stock FROM products WHERE id = ?");
 
   const warningByProduct = new Map();
+  const soldProducts = new Map();
 
   for (const item of cart) {
     // Manual items: product_id null, sin stock ni validación de unidad.
@@ -497,6 +499,12 @@ const createSaleTx = (
     // stock insuficiente.
     stockStmt.run(stockDeducted, stockDeducted, item.id);
     const stockAfter = getStockStmt.get(item.id).stock;
+    soldProducts.set(item.id, {
+      name: product.name,
+      saleUnit: product.sale_unit,
+      before: soldProducts.get(item.id)?.before ?? stockBefore,
+      after: stockAfter,
+    });
 
     itemStmt.run(
       saleId,
@@ -560,6 +568,14 @@ const createSaleTx = (
         cashierName,
       })
     : undefined;
+
+  if (!localApply) {
+    try {
+      db.transaction(() => recordSaleStockAlerts(db, soldProducts))();
+    } catch (error) {
+      console.error("[alertas] No se pudieron registrar los avisos de la venta:", error.message);
+    }
+  }
 
   return {
     success: true,

@@ -26,8 +26,14 @@ const SLOW_DAYS = 30;
 const SLOW_MAX_ITEMS = 8;
 const VELOCITY_DAYS = 28;
 const REORDER_ALERT_DAYS = 7; // avisar si alcanza para menos de esto
-const REORDER_COVER_DAYS = 14; // sugerir para cubrir esto
 const REORDER_MAX_ITEMS = 15;
+const RAPID_SALE_WINDOW_MINUTES = 10;
+
+const DAILY_PRODUCT_IDS_SQL = `
+  SELECT daily.value
+  FROM settings s, json_each(CASE WHEN json_valid(s.value) THEN s.value ELSE '[]' END) daily
+  WHERE s.key = 'inventory_daily_products' AND daily.type = 'integer'
+`;
 
 const mxToday = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
@@ -69,6 +75,53 @@ const insert = (db, { type, title, body, route, key, payload }) =>
        VALUES (?, ?, ?, ?, ?, ?)`,
     )
     .run(type, title, body, route, key, JSON.stringify(payload || {}));
+
+const recordSaleStockAlerts = (db, products) => {
+  if (!products.size) return;
+  const dailyIds = new Set(db.prepare(DAILY_PRODUCT_IDS_SQL).pluck().all());
+  const minimum = db.prepare("SELECT COALESCE(min_stock, 5) AS qty FROM products WHERE id = ?");
+  const restock = db.prepare(
+    `SELECT id, created_at FROM stock_movements
+     WHERE product_id = ? AND type IN ('in', 'devolution') AND quantity > 0
+     ORDER BY id DESC LIMIT 1`,
+  );
+  const recentSales = db.prepare(
+    `SELECT COALESCE(SUM(si.stock_deducted), 0) AS qty
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id
+     WHERE si.product_id = ?
+       AND datetime(COALESCE(s.client_created_at, s.created_at)) >= MAX(datetime('now', ?), COALESCE(datetime(?), ''))
+       AND datetime(COALESCE(s.client_created_at, s.created_at)) <= datetime('now')
+       AND (s.status IS NULL OR s.status != 'cancelado')`,
+  );
+  const replaceRapid = db.prepare(
+    `UPDATE insights SET status = 'superseded'
+     WHERE type = 'stock_selling_fast' AND week_key = ? AND status IN ('unread', 'deferred')`,
+  );
+
+  for (const [productId, product] of products) {
+    if (dailyIds.has(productId) || product.before <= 0) continue;
+    const remaining = Math.round(product.after * 1000) / 1000;
+    if (remaining < 0 || (remaining > 0 && remaining > minimum.get(productId).qty)) continue;
+    const lastRestock = restock.get(productId);
+    const key = `${productId}:${lastRestock?.id ?? 0}`;
+    const empty = remaining === 0;
+    const type = empty ? "stock_depleted" : "stock_selling_fast";
+    if (exists(db, type, key)) continue;
+    const sold = empty ? 0 : recentSales.get(productId, `-${RAPID_SALE_WINDOW_MINUTES} minutes`, lastRestock?.created_at ?? null).qty;
+    if (!empty && sold < remaining) continue;
+    if (empty) replaceRapid.run(key);
+    insert(db, {
+      type,
+      title: empty ? "Producto agotado" : "Se está vendiendo rápido",
+      body: empty
+        ? `${product.name} quedó sin existencias después de la venta.`
+        : `De ${product.name} se vendieron ${fmtQty(sold, product.saleUnit)} en los últimos ${RAPID_SALE_WINDOW_MINUTES} min. Quedan ${fmtQty(remaining, product.saleUnit)}.`,
+      route: "/inventory",
+      key,
+      payload: { productId },
+    });
+  }
+};
 
 // ─── Caducidad ───────────────────────────────────────────────────────────────
 
@@ -144,6 +197,14 @@ const generateSlowStock = (db, today) => {
   const [y, m, d] = today.split("-").map(Number);
   const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
   const key = `week:${addDays(today, -dow)}`;
+  // Un aviso sin leer de otra semana se reemplaza, nunca se acumula. Se borra
+  // (no se marca como descartado) y se incluyen avisos viejos sin `week_key`.
+  // El de esta semana se conserva para no reinsertarlo en cada ejecución.
+  db.prepare(
+    `DELETE FROM insights
+     WHERE type = 'slow_stock' AND status = 'unread'
+       AND (week_key IS NULL OR week_key <> ?)`,
+  ).run(key);
   if (exists(db, "slow_stock", key)) return 0;
   const since = addDays(today, -SLOW_DAYS);
   const rows = db
@@ -167,10 +228,13 @@ const generateSlowStock = (db, today) => {
   insert(db, {
     type: "slow_stock",
     title: "Stock sin movimiento",
-    body: `${rows.length} ${rows.length === 1 ? "producto" : "productos"} sin ventas en ${SLOW_DAYS} días (${fmtMoney(total)} detenidos). Una rebaja puede ayudar a moverlos.`,
+    body: `${rows.length} ${rows.length === 1 ? "producto sin vender" : "productos sin vender"} en los últimos ${SLOW_DAYS} días. ${fmtMoney(total)} en inventario sin mover.`,
     route: "/inventory",
     key,
     payload: {
+      productCount: rows.length,
+      daysWithoutSales: SLOW_DAYS,
+      inventoryValue: total,
       items: rows.slice(0, SLOW_MAX_ITEMS).map((r) => ({
         productId: r.id,
         name: r.name,
@@ -210,20 +274,10 @@ const generateReorder = (db, today) => {
     const stock = Math.max(r.stock || 0, 0);
     const daysLeft = stock / daily;
     if (daysLeft >= REORDER_ALERT_DAYS) continue;
-    let need = daily * REORDER_COVER_DAYS - stock;
-    if (need <= 0) continue;
-    const isWeight = r.sale_unit === "weight";
-    const box = !isWeight && r.box_qty > 1 ? r.box_qty : 0;
-    let suggestion;
-    if (isWeight) {
-      need = Math.ceil(need * 10) / 10;
-      suggestion = `${need} kg`;
-    } else if (box) {
-      const boxes = Math.ceil(need / box);
-      suggestion = `${boxes} ${boxes === 1 ? "caja" : "cajas"} (${boxes * box} pzas)`;
-    } else {
-      suggestion = fmtQty(Math.ceil(need), r.sale_unit);
-    }
+
+    // El aviso sólo recomienda reponer; no calcula cuántas piezas pedir.
+    // Ese cálculo (días de entrega del proveedor + colchón) vive en
+    // reports-core.purchaseSuggestions y se consulta desde la lista de compra.
     const sid = r.supplier_id || 0;
     if (!bySupplier.has(sid)) {
       bySupplier.set(sid, { name: r.supplier_name || "Sin proveedor", items: [] });
@@ -231,7 +285,6 @@ const generateReorder = (db, today) => {
     bySupplier.get(sid).items.push({
       productId: r.id,
       name: r.name,
-      suggestion,
       daysLeft: Math.floor(daysLeft),
       stockLabel: fmtQty(stock, r.sale_unit),
     });
@@ -240,7 +293,9 @@ const generateReorder = (db, today) => {
   // Siempre fresco: se reemplazan los pedidos sugeridos sin leer de días
   // anteriores (los del día no se repiten gracias a la llave).
   db.prepare(
-    `DELETE FROM insights WHERE type = 'reorder' AND status = 'unread' AND week_key NOT LIKE ?`,
+    `DELETE FROM insights
+     WHERE type = 'reorder' AND status = 'unread'
+       AND (week_key IS NULL OR week_key NOT LIKE ?)`,
   ).run(`${today}:%`);
 
   let created = 0;
@@ -252,10 +307,12 @@ const generateReorder = (db, today) => {
     insert(db, {
       type: "reorder",
       title: `Pedido sugerido · ${group.name}`,
-      body: `${n} ${n === 1 ? "producto se acaba" : "productos se acaban"} en menos de ${REORDER_ALERT_DAYS} días según lo que vendes.`,
+      body: `Según lo que vendiste en los últimos ${VELOCITY_DAYS} días, ${n} ${n === 1 ? "producto se acaba" : "productos se acaban"} en menos de ${REORDER_ALERT_DAYS} días. Conviene reponer.`,
       route: "/inventory",
       key,
       payload: {
+        velocityDays: VELOCITY_DAYS,
+        alertDays: REORDER_ALERT_DAYS,
         items: group.items.slice(0, REORDER_MAX_ITEMS),
         more: Math.max(n - REORDER_MAX_ITEMS, 0),
       },
@@ -365,6 +422,8 @@ const applyInsightAction = (db, { insightId, action, productId, qty, percent, ro
 };
 
 module.exports = {
+  DAILY_PRODUCT_IDS_SQL,
+  recordSaleStockAlerts,
   generateSmartAlerts,
   applyInsightAction,
   estimateLots,
