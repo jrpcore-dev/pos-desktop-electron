@@ -832,6 +832,7 @@ app.on("ready", async () => {
     (async () => {
       const result = await apiServer.startServer(db, 3456, {
         appVersion: app.getVersion(),
+        getCatalogImage: catalogImageFor,
         // Ventas que llegan por HTTP (otra caja o móvil) también avisan a las
         // pantallas del Host vía db-changed (chip "Hay datos nuevos").
         onDataChanged: emitDbChanged,

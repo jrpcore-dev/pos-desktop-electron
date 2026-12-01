@@ -163,7 +163,7 @@ const stopLagMonitor = () => {
 const startServer = async (
   db,
   port = 3456,
-  { appVersion, onDataChanged, getLatestBackup, onPairEvent, onHostLag } = {},
+  { appVersion, onDataChanged, getLatestBackup, onPairEvent, onHostLag, getCatalogImage } = {},
 ) => {
   if (server) return { success: true, port };
   startLagMonitor(onHostLag);
@@ -543,6 +543,19 @@ const startServer = async (
     res.json({ success: true, products });
   }));
 
+  const productImage = (product) =>
+    product.image_path || (product.barcode ? getCatalogImage?.(product.barcode) : null) || null;
+
+  app.get("/api/products/:id/image", protect(scopeDefs.SCOPE.CATALOG_READ), safe((req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return res.status(400).json({ success: false, error: "Producto inválido" });
+    }
+    const product = db.prepare("SELECT barcode, image_path FROM products WHERE id = ? AND is_active = 1").get(id);
+    if (!product) return res.status(404).json({ success: false, error: "Producto no encontrado" });
+    res.json({ success: true, image: productImage(product) });
+  }));
+
   app.get("/api/products/:barcode", protect(scopeDefs.SCOPE.CATALOG_READ), safe((req, res) => {
     const product = db.prepare(`
       SELECT p.*, c.name as category_name, s.name as supplier_name
@@ -553,7 +566,7 @@ const startServer = async (
     `).get(req.params.barcode);
 
     if (!product) return res.status(404).json({ success: false, error: "Producto no encontrado" });
-    res.json({ success: true, product });
+    res.json({ success: true, product: { ...product, image_path: productImage(product) } });
   }));
 
   app.post("/api/products", protect(scopeDefs.SCOPE.CATALOG_WRITE), requireProtocolWrite, safe(idempotent("POST /api/products", (req) => {

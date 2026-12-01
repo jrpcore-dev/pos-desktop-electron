@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useDbChanges } from "../lib/useDbChanges";
-import { useRowsEntering } from "../lib/useRowsEntering";
 import {
   PlusCircle,
   Search,
@@ -18,7 +17,6 @@ import {
   Layers,
   History,
 } from "lucide-react";
-import QRCode from "qrcode";
 import { useToast } from "./ToastProvider";
 import { cn } from "@/lib/utils";
 import {
@@ -206,9 +204,12 @@ const QrDialog = ({ customer, open, onClose }) => {
 
   useEffect(() => {
     if (!open || !customer?.qr_code || provisional) return;
-    QRCode.toDataURL(customer.qr_code, { width: 320, margin: 2 })
-      .then(setDataUrl)
-      .catch(() => setDataUrl(""));
+    let active = true;
+    import("qrcode")
+      .then(({ default: QRCode }) => QRCode.toDataURL(customer.qr_code, { width: 320, margin: 2 }))
+      .then((url) => { if (active) setDataUrl(url); })
+      .catch(() => { if (active) setDataUrl(""); });
+    return () => { active = false; };
   }, [open, customer]);
 
   const printQr = async () => {
@@ -301,6 +302,7 @@ const Customers = () => {
   const { credit: creditOn } = useFeatures();
   // Saldos de fiado por cliente y total por cobrar (viven en el Host).
   const [credit, setCredit] = useState({ byCustomer: {}, receivable: 0, debtors: 0 });
+  const [creditStatus, setCreditStatus] = useState("loading");
   const [onlyDebt, setOnlyDebt] = useState(false);
   const [accountCustomer, setAccountCustomer] = useState(null);
   const [tiersOpen, setTiersOpen] = useState(false);
@@ -311,7 +313,6 @@ const Customers = () => {
   const [customers, setCustomers] = useState([]);
   const [tiers, setTiers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const rowsClass = useRowsEntering(loading);
   const [searchTerm, setSearchTerm] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editItem, setEditItem] = useState(null);
@@ -341,8 +342,12 @@ const Customers = () => {
   const loadCredit = async () => {
     try {
       const res = await window.api.invoke("get-credit-balances");
-      if (res?.success) setCredit(res);
-    } catch {}
+      if (!res?.success) throw new Error(res?.error);
+      setCredit(res);
+      setCreditStatus("ready");
+    } catch {
+      setCreditStatus((previous) => previous === "ready" ? previous : "unavailable");
+    }
   };
 
   useEffect(() => {
@@ -572,6 +577,7 @@ const Customers = () => {
           tone="primary"
           label="Clientes"
           value={customers.length}
+          loading={loading}
           onClick={() => setOnlyDebt(false)}
           hint="Ver todos los clientes"
         />
@@ -581,13 +587,17 @@ const Customers = () => {
           icon={<HandCoins />}
           tone="destructive"
           label="Cuentas por cobrar"
-          value={fmtMoney(credit.receivable)}
+          value={creditStatus === "ready" ? fmtMoney(credit.receivable) : "—"}
+          loading={creditStatus === "loading"}
           caption={
-            credit.debtors > 0
+            creditStatus !== "ready"
+              ? "Saldo no disponible"
+              : credit.debtors > 0
               ? `${credit.debtors} ${credit.debtors === 1 ? "cliente debe" : "clientes deben"}`
               : "Nadie debe"
           }
           onClick={() => setOnlyDebt((v) => !v)}
+          disabled={creditStatus !== "ready"}
           active={onlyDebt}
           hint={onlyDebt ? "Quitar filtro" : "Ver solo clientes con adeudo"}
         />
@@ -624,7 +634,7 @@ const Customers = () => {
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody key={loading ? "cargando" : "lista"} className={rowsClass}>
+          <TableBody key={loading ? "cargando" : "lista"} className={loading ? undefined : "vt-reveal"}>
             {loading &&
               Array.from({ length: PAGE_SIZE }).map((_, i) => (
                 <TableRow key={i} className="h-14 hover:bg-transparent">
@@ -693,7 +703,11 @@ const Customers = () => {
                   </TableCell>
                   {creditOn && (
                     <TableCell className="px-4 py-2 text-right">
-                      {balanceOf(c) > 0 ? (
+                      {creditStatus === "loading" ? (
+                        <Skeleton className="ml-auto h-4 w-16" />
+                      ) : creditStatus === "unavailable" ? (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      ) : balanceOf(c) > 0 ? (
                         <Hint label="Ver estado de cuenta">
                           <button
                             type="button"

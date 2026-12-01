@@ -180,6 +180,8 @@ const ProductKardexDialog = ({ open, onOpenChange, periodsRef }) => {
     setPreset(saved.preset);
     setRange(saved.preset ? PRESET_RANGES[saved.preset]() : saved.range);
     setProduct(p);
+    setLoading(true);
+    setError("");
     setPicking(false);
     setData(null);
   };

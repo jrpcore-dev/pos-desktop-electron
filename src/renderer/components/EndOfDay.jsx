@@ -324,7 +324,9 @@ const EndOfDay = () => {
   const [loading, setLoading] = useState(true);
 
   const [register, setRegister] = useState(null);
+  const [registerLoaded, setRegisterLoaded] = useState(false);
   const [prevRegister, setPrevRegister] = useState(null);
+  const latestFetch = useRef(0);
 
   const [openRegisterModal, setOpenRegisterModal] = useState(false);
   const [closeRegisterModal, setCloseRegisterModal] = useState(false);
@@ -390,6 +392,7 @@ const EndOfDay = () => {
 
   // `silent` → refresco vivo sin skeleton (reglas 1 y 5).
   const fetchData = useCallback(async (silent = false) => {
+    const request = ++latestFetch.current;
     if (!silent) setLoading(true);
 
     try {
@@ -398,8 +401,11 @@ const EndOfDay = () => {
         role: cashier?.role,
       });
 
-      const reg = regResult.success ? regResult.register : null;
-      setRegister(reg);
+      if (request !== latestFetch.current) return;
+      if (!regResult?.success) {
+        throw new Error(regResult?.error || "No se pudo consultar el estado de caja.");
+      }
+      const reg = regResult.register ?? null;
 
       const isOpenReg = reg?.status === "open";
 
@@ -423,54 +429,38 @@ const EndOfDay = () => {
             : Promise.resolve({ success: true, expenses: [] }),
         ]);
 
-      if (salesResult.success) {
-        const fetchedSales = salesResult.sales || [];
-
-        setSales(fetchedSales);
-
-        const active = fetchedSales.filter(
-          (sale) => sale.status !== "cancelado",
-        );
-
-        const total = active.reduce(
-          (sum, sale) => sum + Number(sale.total || 0),
-          0,
-        );
-
-        setTotalSales(total);
-        setSalesCount(active.length);
-      } else {
-        // Antes esto fallaba en silencio: si el backend regresaba
-        // success:false (p.ej. no encontró el registerId, error de query,
-        // etc.) la pantalla se quedaba en $0.00 sin avisar nada.
-        setSales([]);
-        setTotalSales(0);
-        setSalesCount(0);
-
-        setRegisterMessage({
-          type: "error",
-          text:
-            "No se pudieron cargar las ventas: " +
-            (salesResult.error || "respuesta vacía del backend"),
-        });
+      if (request !== latestFetch.current) return;
+      const failed = [
+        [salesResult, "ventas"],
+        [outsideResult, "ventas fuera de caja"],
+        [prevResult, "corte anterior"],
+        [expResult, "movimientos de efectivo"],
+      ].find(([result]) => !result?.success);
+      if (failed) {
+        const [result, detail] = failed;
+        throw new Error(result?.error || `No se pudo cargar la información de ${detail}.`);
       }
 
-      setOutsideSales(outsideResult.success ? outsideResult.sales || [] : []);
-
-      setPrevRegister(prevResult.success ? prevResult.register : null);
-
-      if (expResult.success) {
-        setExpensesList(expResult.expenses || []);
-      }
+      const fetchedSales = salesResult.sales || [];
+      const active = fetchedSales.filter((sale) => sale.status !== "cancelado");
+      setSales(fetchedSales);
+      setTotalSales(active.reduce((sum, sale) => sum + Number(sale.total || 0), 0));
+      setSalesCount(active.length);
+      setOutsideSales(outsideResult.sales || []);
+      setPrevRegister(prevResult.register ?? null);
+      setExpensesList(expResult.expenses || []);
+      setRegister(reg);
+      setRegisterLoaded(true);
     } catch (error) {
+      if (request !== latestFetch.current) return;
       console.error("[EOD] Error loading data:", error);
 
       setRegisterMessage({
         type: "error",
-        text: "No se pudo cargar la información de caja.",
+        text: error?.message || "No se pudo cargar la información de caja.",
       });
     } finally {
-      if (!silent) setLoading(false);
+      if (request === latestFetch.current) setLoading(false);
     }
   }, [cashier?.id, cashier?.role]);
 
@@ -1566,7 +1556,7 @@ const EndOfDay = () => {
   );
 
   // Con la caja cerrada, OpenRegisterCard ya dice el estado y lo que sirve del día.
-  const registerClosed = !loading && !isOpen;
+  const registerClosed = registerLoaded && !loading && !isOpen;
 
   const statusSubtitle = !isOpen
     ? ""
@@ -1598,7 +1588,7 @@ const EndOfDay = () => {
   // de cerrar caja o de retiro de efectivo (seteado vía localStorage
   // desde otro componente antes de navegar aquí).
   useEffect(() => {
-    if (loading) return;
+    if (loading || !registerLoaded) return;
 
     const action = localStorage.getItem("eodPendingAction");
     if (!action) return;
@@ -1647,7 +1637,7 @@ const EndOfDay = () => {
       setOpeningBalance("");
       setOpenRegisterModal(true);
     }
-  }, [loading, canManageRegister, isOpen]);
+  }, [loading, registerLoaded, canManageRegister, isOpen]);
 
   const summaryCards = [
     { label: "Ventas totales", value: fmtMoney(totalSales), icon: Banknote, tone: "primary" },
@@ -1838,7 +1828,7 @@ const EndOfDay = () => {
       {/* TOP SUMMARY */}
       {loading ? (
         <CardSkeleton count={3} />
-      ) : registerClosed ? null : (
+      ) : !isOpen ? null : (
         <div className="mb-3 grid gap-3 sm:grid-cols-3">
           {summaryCards.map((item) => {
             const Icon = item.icon;

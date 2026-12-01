@@ -107,7 +107,9 @@ const SystemStatus = ({
 }) => {
   const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
+  const registerPending = register === undefined;
   const isOpen = register?.status === "open";
+  const registerLabel = registerPending ? "Consultando caja…" : isOpen ? "Caja abierta" : "Caja cerrada";
   const closedAt = register?.closed_at ? formatMXTime(register.closed_at) : null;
 
   const now = new Date();
@@ -148,7 +150,7 @@ const openRegister = () => {
           aria-label={
             isOpen
               ? `Caja abierta a las ${formatMXTime(register.opened_at)}. ${clock}`
-              : `Caja cerrada. ${clock}`
+              : `${registerLabel}. ${clock}`
           }
           className={cn(
             "flex h-full cursor-pointer items-center gap-2 px-3 text-left outline-none last:rounded-r-lg",
@@ -164,7 +166,7 @@ const openRegister = () => {
             )}
           />
           <span className="text-[14px] font-medium whitespace-nowrap">
-            {isOpen ? "Caja abierta" : "Caja cerrada"}
+            {registerLabel}
           </span>
 
           {/* Indicadores de los equipos disponibles en esta caja. */}
@@ -234,7 +236,11 @@ const openRegister = () => {
           scaleEnabled ? "w-80" : "w-64",
         )}
       >
-        {isOpen ? (
+        {registerPending ? (
+          <p role="status" className="px-3 py-3 text-sm text-muted-foreground">
+            Consultando el estado de caja…
+          </p>
+        ) : isOpen ? (
           <>
             <div className="flex items-center justify-between gap-2 px-3 py-2">
               <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">

@@ -1056,20 +1056,20 @@ const Reports = () => {
     prevSales: 0,
     prevExpenses: 0,
   });
-  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarLoading, setCalendarLoading] = useState(true);
   const [dayKpi, setDayKpi] = useState({
     salesTotal: 0,
     salesCount: 0,
     expensesTotal: 0,
     expensesCount: 0,
   });
-  const [dayLoading, setDayLoading] = useState(false);
+  const [dayLoading, setDayLoading] = useState(true);
 
   // Gráficas
   const [chartMode, setChartMode] = useState("semanal");
   const [chartRefDate, setChartRefDate] = useState(() => new Date());
   const [trendData, setTrendData] = useState([]);
-  const [chartLoading, setChartLoading] = useState(false);
+  const [chartLoading, setChartLoading] = useState(true);
   const [chartBackMonth, setChartBackMonth] = useState(null);
   const [topProducts, setTopProducts] = useState([]);
   const [topLoading, setTopLoading] = useState(true);
@@ -1524,8 +1524,9 @@ const Reports = () => {
   // referencia para saltarse los renders del resumen diario.
   const handleDayClick = useCallback((day) => {
     const dateStr = day instanceof Date ? toDateStr(day) : String(day);
+    if (dateStr !== selectedDay) setDayLoading(true);
     setSelectedDay(dateStr);
-  }, []);
+  }, [selectedDay]);
 
   const handleCalendarSelect = useCallback(
     (d) => {

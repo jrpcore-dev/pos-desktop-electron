@@ -359,7 +359,7 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [replicaStaleMs, setReplicaStaleMs] = useState(null);
   const { cashier, logout } = useCashier();
-  const [register, setRegister] = useState(null);
+  const [register, setRegister] = useState(undefined);
   const [handover, setHandover] = useState(null);
   const [handoverLoading, setHandoverLoading] = useState(false);
   const [handoverServicePending, setHandoverServicePending] = useState(false);
@@ -465,7 +465,8 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
         cashierId: cashier?.id,
         role: cashier?.role,
       });
-      const reg = result.success ? result.register : null;
+      if (!result?.success) return;
+      const reg = result.register;
       setRegister(reg || null);
       if (
         reg &&
@@ -484,9 +485,7 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
           currentCash: reg.currentCash,
         });
       }
-    } catch (e) {
-      setRegister(null);
-    }
+    } catch {}
   }, [cashier?.id, cashier?.role]);
 
   const handleHandoverConfirm = useCallback(async (confirmServicePending = false) => {

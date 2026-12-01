@@ -160,7 +160,14 @@ const StatCard = React.forwardRef(
           {label}
         </p>
 
-        {loading ? (
+        {loading && prominent && !lg ? (
+          <div className="flex flex-col gap-1">
+            <Skeleton className={cn("h-[1.875rem] w-24", hero && "bg-primary-foreground/20")} />
+            {(hasDelta || caption) && (
+              <Skeleton className={cn("h-4 w-28", hero && "bg-primary-foreground/20")} />
+            )}
+          </div>
+        ) : loading ? (
           <div className="space-y-2">
             <Skeleton className={cn(lg ? "h-8 w-36" : "h-6 w-24", hero && "bg-primary-foreground/20")} />
             <Skeleton className={cn("h-4 w-28", hero && "bg-primary-foreground/20")} />

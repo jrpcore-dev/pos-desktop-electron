@@ -1054,7 +1054,12 @@ const RegisterHistory = () => {
         {detailOpen && (
           <Tabs
             value={tab}
-            onValueChange={setTab}
+            onValueChange={(next) => {
+              if (next === tab) return;
+              if (next === "transacciones") setMovementsLoading(true);
+              if (next === "productos") setProductsLoading(true);
+              setTab(next);
+            }}
             className="flex min-w-0 max-h-[calc(100vh-9rem)] flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
           >
             <div className="shrink-0 border-b bg-muted/30 px-5 py-4">

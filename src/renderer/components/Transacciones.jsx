@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, memo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useDbChanges } from "../lib/useDbChanges";
-import { useRowsEntering } from "../lib/useRowsEntering";
 import FreshDataChip from "./FreshDataChip";
 import {
   ArrowDown,
@@ -65,13 +64,32 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "./ui/dialog";
 import { Separator } from "./ui/separator";
-import { CardSkeleton } from "./Skeletons";
 import { cn } from "@/lib/utils";
 
 
 import PageHeader from "./PageHeader";
 
 const PAGE_SIZE = 20;
+
+const SortHead = ({ label, k, align = "left", active, dir, onSort }) => (
+  <TableHead
+    className={cn(
+      "cursor-pointer select-none whitespace-nowrap px-4 font-semibold text-foreground/75 hover:text-foreground",
+      align === "right" && "text-right",
+      align === "center" && "text-center",
+    )}
+    onClick={() => onSort(k)}
+  >
+    <span className={cn("inline-flex items-center gap-1", align === "right" && "flex-row-reverse")}>
+      {label}
+      {active ? (
+        dir === "asc" ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />
+      ) : (
+        <ArrowUpDown className="h-3.5 w-3.5 opacity-40" />
+      )}
+    </span>
+  </TableHead>
+);
 
 const methodMeta = {
   cash: { label: "Efectivo", icon: Banknote, cls: "text-emerald-600 dark:text-emerald-400" },
@@ -577,7 +595,7 @@ const printReport = async (sales, expenses, total, totalExpenses, count, cancele
 };
 
 const Transacciones = () => {
-  const initialLoadRef = useRef(true);
+  const latestLoad = useRef(0);
   const [sales, setSales] = useState([]);
   const [total, setTotal] = useState(0);
   const [count, setCount] = useState(0);
@@ -585,7 +603,6 @@ const Transacciones = () => {
   const [expenses, setExpenses] = useState([]);
   const [totalExpenses, setTotalExpenses] = useState(0);
   const [loading, setLoading] = useState(true);
-  const rowsClass = useRowsEntering(loading);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -654,9 +671,9 @@ const Transacciones = () => {
     return () => { active = false; };
   }, [dateRange?.from, dateRange?.to, filterSales, method, salesSearch, searchRevision]);
 
-  const load = useCallback(async () => {
-    const skipFlash = initialLoadRef.current;
-    if (!skipFlash) setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    const request = ++latestLoad.current;
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const params = {};
@@ -666,6 +683,7 @@ const Transacciones = () => {
         window.api.invoke("get-sales-by-range", params),
         window.api.invoke("get-expenses-by-range", params),
       ]);
+      if (request !== latestLoad.current) return;
       if (saleRes.success) {
         setSales(saleRes.sales || []);
         setTotal(saleRes.total || 0);
@@ -686,14 +704,16 @@ const Transacciones = () => {
         setTotalExpenses(0);
       }
     } catch (e) {
+      if (request !== latestLoad.current) return;
       setError(e.message);
       setSales([]);
       setExpenses([]);
     } finally {
-      initialLoadRef.current = false;
-      setLoading(false);
-      setPage(0);
-      setExpPage(0);
+      if (request === latestLoad.current) {
+        setLoading(false);
+        setPage(0);
+        setExpPage(0);
+      }
     }
   }, [dateRange]);
 
@@ -704,7 +724,7 @@ const Transacciones = () => {
   const refreshNow = useCallback(() => {
     setFreshData(false);
     setSearchRevision((value) => value + 1);
-    load();
+    load(true);
   }, [load]);
 
   const applyRange = (range) => {
@@ -818,26 +838,6 @@ const Transacciones = () => {
     }
   }, []);
 
-  const SortHead = ({ label, k, align = "left", active, dir, onSort }) => (
-    <TableHead
-      className={cn(
-        "cursor-pointer select-none whitespace-nowrap px-4 font-semibold text-foreground/75 hover:text-foreground",
-        align === "right" && "text-right",
-        align === "center" && "text-center",
-      )}
-      onClick={() => onSort(k)}
-    >
-      <span className={cn("inline-flex items-center gap-1", align === "right" && "flex-row-reverse")}>
-        {label}
-        {active ? (
-          dir === "asc" ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />
-        ) : (
-          <ArrowUpDown className="h-3.5 w-3.5 opacity-40" />
-        )}
-      </span>
-    </TableHead>
-  );
-
   const saleDetail = detail?.sale ?? null;
   const saleItems = detail?.items ?? [];
 
@@ -882,10 +882,7 @@ const Transacciones = () => {
         </div>
       )}
 
-      {loading ? (
-        <CardSkeleton count={4} />
-      ) : (
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             prominent
             hero
@@ -894,6 +891,7 @@ const Transacciones = () => {
             icon={<CircleDollarSign />}
             label="Total ventas"
             value={fmtMoney(total)}
+            loading={loading}
           />
           <StatCard
             prominent
@@ -902,6 +900,7 @@ const Transacciones = () => {
             tone="destructive"
             label="Egresos"
             value={fmtMoney(totalExpenses)}
+            loading={loading}
           />
           <StatCard
             prominent
@@ -910,6 +909,7 @@ const Transacciones = () => {
             tone="success"
             label="Ventas"
             value={String(count)}
+            loading={loading}
           />
           <StatCard
             prominent
@@ -918,13 +918,15 @@ const Transacciones = () => {
             tone="warning"
             label="Canceladas"
             value={String(canceledSales.length)}
+            loading={loading}
           />
-        </div>
-      )}
+      </div>
 
-      {!loading && (byMethod || []).length > 0 && (
+      {(loading || byMethod.length > 0) && (
         <div className="mb-5 flex flex-wrap items-center gap-2">
-          {(byMethod || []).map((m) => {
+          {loading ? (
+            <Skeleton className="h-[30px] w-40 rounded-lg" />
+          ) : byMethod.map((m) => {
             const meta = methodMeta[m.payment_method] || { label: m.payment_method || "—", icon: Banknote, cls: "text-muted-foreground" };
             const Icon = meta.icon;
             return (
@@ -974,12 +976,12 @@ const Transacciones = () => {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="tr-method">Método de pago</Label>
-            <Select value={method} onValueChange={setMethod}>
+            <Select value={method || "all"} onValueChange={(value) => setMethod(value === "all" ? "" : value)}>
               <SelectTrigger id="tr-method">
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Todos</SelectItem>
+                <SelectItem value="all">Todos</SelectItem>
                 <SelectItem value="cash">Efectivo</SelectItem>
                 <SelectItem value="card">Tarjeta</SelectItem>
                 <SelectItem value="transfer">Transferencia</SelectItem>
@@ -1018,7 +1020,10 @@ const Transacciones = () => {
                   <TableHead className="text-center">Detalle</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody key={loading || searchLoading ? "cargando" : "lista"} className={rowsClass}>
+              <TableBody
+                key={loading || searchLoading ? "cargando" : "lista"}
+                className={loading || searchLoading ? undefined : "vt-reveal"}
+              >
                 {loading || searchLoading ? (
                   Array.from({ length: PAGE_SIZE }).map((_, i) => (
                     <TableRow key={i}>
@@ -1103,7 +1108,7 @@ const Transacciones = () => {
                   <SortHead label="Monto" k="amount" align="right" active={expSortKey === "amount"} dir={expSortDir} onSort={handleExpSort} />
                 </TableRow>
               </TableHeader>
-              <TableBody key={loading ? "cargando" : "lista"} className={rowsClass}>
+              <TableBody key={loading ? "cargando" : "lista"} className={loading ? undefined : "vt-reveal"}>
                 {loading ? (
                   Array.from({ length: PAGE_SIZE }).map((_, i) => (
                     <TableRow key={i}>
