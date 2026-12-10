@@ -339,12 +339,18 @@ const printSaleTicket = async (saleDetail, saleItems, setPrinting, setError) => 
     });
     const discountTotal = Number(saleDetail.discount_total ?? 0);
     const total = Number(saleDetail.total || 0);
+    const isCashSale = saleDetail.payment_method === "cash";
+    const hasCompleteItems = saleItems.length > 0 && saleItems.every(
+      (it) => it.price_at_sale != null && !it.returned_qty && it.status !== "cancelado",
+    );
     const hasOriginalPrices = saleItems.length > 0 && saleItems.every(
       (it) => it.base_price_at_sale != null && !it.returned_qty && it.status !== "cancelado",
     );
     const subtotal = discountTotal > 0 && hasOriginalPrices
       ? items.reduce((sum, it) => sum + it.baseUnitPrice * it.qtyDisplay, 0)
-      : total + discountTotal;
+      : isCashSale && hasCompleteItems
+        ? items.reduce((sum, it) => sum + it.lineTotal, 0) + discountTotal
+        : total + discountTotal;
     const html = buildReceiptHTML({
       store: {
         name: (storeName || "MI TIENDA").toUpperCase(),
@@ -359,7 +365,9 @@ const printSaleTicket = async (saleDetail, saleItems, setPrinting, setError) => 
       subtotal,
       showDiscounts: discountTotal > 0,
       discountTotal,
-      cashRounding: saleDetail.payment_method === "cash" ? total + discountTotal - subtotal : 0,
+      cashRounding: isCashSale
+        ? (Math.round(total * 100) + Math.round(discountTotal * 100) - Math.round(subtotal * 100)) / 100
+        : 0,
       total,
       methodLabel: (
         methodNames[saleDetail.payment_method] || saleDetail.payment_method || ""
