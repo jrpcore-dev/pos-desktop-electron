@@ -183,8 +183,8 @@ const tombstones = (db, tbl, rowId) =>
       JSON.stringify(plan.products),
     );
     check(
-      !plan.products.includes("cost_price"),
-      "cost_price sigue sin viajar (regla 3d intacta)",
+      plan.products.includes("cost_price"),
+      "cost_price viaja a la caja (2.1.8: costo y margen locales)",
       JSON.stringify(plan.products),
     );
 

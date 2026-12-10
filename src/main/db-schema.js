@@ -1060,9 +1060,12 @@ const runMigrations = (db) => {
 // (en `settings` ese id es la propia `key`). Las operaciones masivas dejan un
 // único marcador 'bulk' (ver `bulkMarker`) en lugar de inundar el log.
 //
-// DECISIÓN: los costos NO se replican a las cajas. `products.cost_price` y
-// las columnas de PIN de `cashiers` viajan como 0/vacío; el plan de réplica
-// (`replicaPlan`) es la única fuente de verdad de qué columnas salen.
+// DECISIÓN: `products.cost_price` SÍ se replica (desde 2.1.8). La caja lo
+// necesita para mostrar el costo y el margen reales y para validar compras;
+// sin él, el `INSERT OR REPLACE` de la réplica dejaba el costo en 0 en todas
+// las cajas. Las columnas de PIN de `cashiers` siguen viajando como vacío. El
+// plan de réplica (`replicaPlan`) es la única fuente de verdad de qué columnas
+// salen.
 // ─────────────────────────────────────────────────────────────────────────────
 const CHANGE_LOG_TABLE = "change_log";
 // Tablas de movimientos (ventas, cortes, retiros, stock, abonos) y los
@@ -1106,7 +1109,9 @@ const REPLICATED_TABLES = [
   ...LEDGER_TABLES,
   "settings",
 ];
-const REPLICATED_DENY_COLUMNS = ["cost_price"]; // costos: no viajan a la caja
+// Columnas que nunca salen del Host (secretos o datos que la caja no usa para
+// operar). Hoy no hay ninguna: el costo viaja para que la caja calcule margen.
+const REPLICATED_DENY_COLUMNS = [];
 // 3f · columnas que sólo interesan en el Host. `updated_at` es metadato de
 // reconciliación: si viajara, la caja lo pisaría al aplicar el cambio y sólo
 // quedaría su hora local en vez de la del Host.

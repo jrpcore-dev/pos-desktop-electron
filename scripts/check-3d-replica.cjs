@@ -3,11 +3,11 @@
  * ENTREGA 3d · réplica: change_log, snapshot/changes y descarga inicial.
  *
  *   A) change_log + triggers: idempotentes, sólo las tablas/columnas
- *      replicadas (costos y PINs NO), migración sobre una copia de la BD real
- *      con datos intactos e integrity_check ok. Mide el coste de los triggers
- *      en una venta y en un import de 27k.
+ *      replicadas (PINs NO; el costo viaja desde 2.1.8), migración sobre una
+ *      copia de la BD real con datos intactos e integrity_check ok. Mide el
+ *      coste de los triggers en una venta y en un import de 27k.
  *   B) API del Host: /api/replica/snapshot (cursor + snapshot_seq estable) y
- *      /api/replica/changes (since/limit con filas completas). Los costos no
+ *      /api/replica/changes (since/limit con filas completas). Los costos
  *      salen; settings sólo entrega sus claves replicadas; si el seq pedido ya
  *      no está en el log → resync.
  *   C) Motor de la caja: descarga inicial a staging con swap atómico,
@@ -345,10 +345,10 @@ const dropTriggers = (db) => {
     "snapshot pagina por cursor (limit=2, has_more)",
     JSON.stringify({ rows: r.data.rows.length, has_more: r.data.has_more, next: r.data.next_cursor }),
   );
-  check(!r.data.columns.includes("cost_price"), "las columnas replicadas EXCLUYEN cost_price", r.data.columns.join(","));
+  check(r.data.columns.includes("cost_price"), "las columnas replicadas INCLUYEN cost_price", r.data.columns.join(","));
   check(
-    r.data.rows.every((row) => row.cost_price === undefined),
-    "las filas del snapshot no traen cost_price",
+    r.data.rows.every((row) => "cost_price" in row),
+    "las filas del snapshot traen cost_price",
     JSON.stringify(r.data.rows[0]),
   );
   const totalProducts = dbA.prepare("SELECT COUNT(*) c FROM products").get().c;
@@ -399,9 +399,12 @@ const dropTriggers = (db) => {
   check(r.status === 200 && r.data.success && Array.isArray(r.data.changes), "changes → 200 con filas", JSON.stringify(r.data).slice(0, 100));
   const upserts = r.data.changes.filter((c) => c.op === "upsert" && c.tbl === "products");
   const withRow = upserts.find((c) => c.row && c.row.barcode === "7501055300012");
-  check(!!withRow && withRow.row.cost_price === undefined, "changes entrega la fila COMPLETA y sin cost_price", JSON.stringify(withRow && withRow.row).slice(0, 160));
   const costRow = dbA.prepare("SELECT cost_price FROM products WHERE barcode='7501055300012'").get();
-  check(costRow.cost_price === 12.3, "en el Host el cost_price sí existe (no se replica, no se borra)", String(costRow.cost_price));
+  check(
+    !!withRow && withRow.row.cost_price === costRow.cost_price,
+    "changes entrega la fila COMPLETA con cost_price",
+    JSON.stringify({ row: withRow && withRow.row, host: costRow }),
+  );
 
   const delTarget = dbA.prepare("SELECT id FROM products WHERE barcode='7501055300036'").get().id;
   dbA.prepare("DELETE FROM products WHERE id = ?").run(delTarget);
@@ -458,7 +461,15 @@ const dropTriggers = (db) => {
   );
   const boxCoca = dbBox.prepare("SELECT * FROM products WHERE barcode='7501055300012'").get();
   check(boxCoca && boxCoca.price === 18.5 && boxCoca.stock === 40, "el producto llegó completo", JSON.stringify(boxCoca));
-  check(boxCoca.cost_price === 0 || boxCoca.cost_price === null, "cost_price en la caja queda 0/NULL (decisión: costos no se replican)", String(boxCoca.cost_price));
+  check(boxCoca.cost_price === 12.3, "cost_price viaja a la caja (2.1.8)", String(boxCoca.cost_price));
+  // 2.1.8 · una actualización que suma una columna replicada (el costo) deja
+  // la copia vieja sin ella: la firma del plan obliga a rebajarla una vez.
+  const planSig = activation.getSetting(dbBox, replicaEngine.KEYS.PLAN);
+  check(!!planSig, "el snapshot guarda la firma del plan replicado", String(planSig));
+  activation.setSetting(dbBox, replicaEngine.KEYS.PLAN, "plan-viejo");
+  check(replicaEngine.isStale(dbBox) === true, "un plan viejo marca la copia obsoleta (resync único)");
+  activation.setSetting(dbBox, replicaEngine.KEYS.PLAN, planSig);
+  check(replicaEngine.isStale(dbBox) === false, "con la firma al día no se pide otro resync");
   check(dbBox.prepare("SELECT COUNT(*) c FROM tier_prices").get().c === 1, "tier_prices replicado", "");
   check(dbBox.prepare("SELECT COUNT(*) c FROM customer_prices").get().c === 1, "customer_prices replicado", "");
   check(dbBox.prepare("SELECT COUNT(*) c FROM product_prices").get().c === 1, "product_prices replicado", "");

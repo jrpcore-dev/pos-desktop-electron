@@ -15,6 +15,7 @@ const activation = require("./activation");
 const clientLink = require("./client-link");
 const dbSchema = require("./db-schema");
 const protocol = require("./protocol");
+const crypto = require("crypto");
 
 const STAGING_PREFIX = "stg_replica_";
 const DEFAULT_PAGE_SIZE = 2000;
@@ -40,6 +41,11 @@ const KEYS = Object.freeze({
   // que sume tablas replicadas (Movimientos, ventas…) deja la copia "vieja"
   // y se rehace una vez sin dejar de vender.
   TABLES: "replica_tables",
+  // 2.1.8 · firma del plan (tablas + columnas) con el que se bajó la copia.
+  // Si una actualización suma una COLUMNA replicada (p. ej. el costo), la copia
+  // vieja no la tiene y hay que rebajarla una vez; sin esto la caja se quedaría
+  // con el valor por defecto hasta el resync de 24 h.
+  PLAN: "replica_plan_sig",
   STATE: "replica_state",
   MODE: "replica_mode",
   ERROR: "replica_error",
@@ -128,8 +134,28 @@ const state = (db) => {
     state: activation.getSetting(db, KEYS.STATE) || "idle",
     mode: activation.getSetting(db, KEYS.MODE) || "offline",
     error: activation.getSetting(db, KEYS.ERROR) || null,
-    stale: syncedAt ? Date.now() - syncedAt > RESYNC_AFTER_MS || missingTables(db).length > 0 : true,
+    stale: syncedAt
+      ? Date.now() - syncedAt > RESYNC_AFTER_MS ||
+        missingTables(db).length > 0 ||
+        planSignature(db) !== String(activation.getSetting(db, KEYS.PLAN) || "")
+      : true,
   };
+};
+
+// Firma estable del plan de réplica (tablas + columnas). Cambia cuando una
+// actualización suma una columna replicada y obliga a bajar el snapshot una
+// vez; se cachea por base porque el esquema no cambia en caliente.
+const planCache = new WeakMap();
+const planSignature = (db) => {
+  const cached = planCache.get(db);
+  if (cached) return cached;
+  const plan = dbSchema.replicaPlan(db);
+  const parts = Object.entries(plan).map(
+    ([table, cols]) => `${table}:${cols.join(",")}`,
+  );
+  const sig = crypto.createHash("sha256").update(parts.join("|")).digest("hex");
+  planCache.set(db, sig);
+  return sig;
 };
 
 // Tablas que el plan actual replica y la copia local todavía no tiene.
@@ -322,6 +348,7 @@ const downloadSnapshotOnce = async (db, opts = {}) => {
       [KEYS.FRESH_AT]: String(Date.now()),
       // Sólo un snapshot COMPLETO deja constancia de las tablas.
       [KEYS.TABLES]: opts.tables ? undefined : SWAP_ORDER.join(","),
+      [KEYS.PLAN]: opts.tables ? undefined : planSignature(db),
       [KEYS.STATE]: "synced",
       [KEYS.MODE]: "online",
       [KEYS.ERROR]: null,
