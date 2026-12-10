@@ -5,6 +5,16 @@ export const installedVersion = version;
 // Agrega las notas con la misma versión que se publicará en package.json.
 export const releaseNotes = [
   {
+    version: "2.1.7",
+    changes: [
+      {
+        title: "El total en efectivo coincide con el carrito",
+        description:
+          "El total suma los importes redondeados que ves por producto. Ese mismo importe se usa al cobrar y aparece en el ticket.",
+      },
+    ],
+  },
+  {
     version: "2.1.6",
     changes: [
       {
