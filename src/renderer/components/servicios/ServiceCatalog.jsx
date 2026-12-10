@@ -116,50 +116,47 @@ const ServiceCatalog = ({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {/* Buscador */}
-      <div className="relative shrink-0">
-        <Search
-          size={17}
-          aria-hidden
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-primary"
-        />
-        <input
-          ref={searchRef}
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          onKeyDown={handleSearchKey}
-          placeholder="Busca compañía, monto o paquete — ej. «telcel 100», «internet 7 días»"
-          aria-label="Buscar compañía, monto o paquete"
-          className={cn(
-            "h-12 w-full rounded-xl border-[1.5px] border-input bg-field pl-10 pr-24 text-sm shadow-sm transition-colors",
-            "placeholder:text-muted-foreground/80",
-            "focus-visible:border-chart-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-chart-2/20",
-          )}
-        />
-        <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
-          {query ? (
-            <button
-              type="button"
-              onClick={() => {
-                onQueryChange("");
-                searchRef.current?.focus();
-              }}
-              className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Limpiar búsqueda"
-            >
-              <X size={15} aria-hidden />
-            </button>
-          ) : (
-            <kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-semibold text-muted-foreground">
-              /
-            </kbd>
-          )}
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <div className="relative min-w-0 flex-[1_1_16rem]">
+          <Search
+            size={17}
+            aria-hidden
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-primary"
+          />
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            onKeyDown={handleSearchKey}
+            placeholder="Busca compañía, monto o paquete — ej. «telcel 100», «internet 7 días»"
+            aria-label="Buscar compañía, monto o paquete"
+            className={cn(
+              "h-12 w-full rounded-xl border-[1.5px] border-input bg-field pl-10 pr-24 text-sm shadow-sm transition-colors",
+              "placeholder:text-muted-foreground/80",
+              "focus-visible:border-chart-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-chart-2/20",
+            )}
+          />
+          <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onQueryChange("");
+                  searchRef.current?.focus();
+                }}
+                className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Limpiar búsqueda"
+              >
+                <X size={15} aria-hidden />
+              </button>
+            ) : (
+              <kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-sans text-[11px] font-semibold text-muted-foreground">
+                /
+              </kbd>
+            )}
+          </div>
         </div>
-      </div>
-
-      {/* Categorías: control segmentado con conteo */}
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <Tabs value={category} onValueChange={onCategoryChange}>
+        <Tabs value={category} onValueChange={onCategoryChange} className="ml-auto max-w-full overflow-x-auto">
           <TabsList aria-label="Categorías">
             {CAT_TABS.filter((tab) => tab.key === category || counts[tab.key] > 0).map((tab) => (
               <TabsTrigger key={tab.key} value={tab.key} className="font-semibold">
@@ -169,13 +166,13 @@ const ServiceCatalog = ({
             ))}
           </TabsList>
         </Tabs>
-        {searching && (
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {result.families.length} compañías
-            {result.totalHits ? ` · ${result.totalHits} productos` : ""}
-          </span>
-        )}
       </div>
+      {searching && (
+        <p className="text-xs tabular-nums text-muted-foreground">
+          {result.families.length} compañías
+          {result.totalHits ? ` · ${result.totalHits} productos` : ""}
+        </p>
+      )}
 
       <div
         ref={resultsRef}
@@ -194,10 +191,11 @@ const ServiceCatalog = ({
                     key={fam.key}
                     type="button"
                     data-result
+                    aria-pressed={active}
                     disabled={disabled}
                     onClick={() => onPick(fam, {})}
                     className={cn(
-                      "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl bg-card px-2.5 py-2 text-left transition-all",
+                      "service-catalog-card flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl bg-card px-2.5 py-2 text-left transition-all",
                       "hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                       "disabled:cursor-not-allowed disabled:opacity-50",
                       active ? "bg-brand/5 ring-2 ring-chart-2" : "ring-1 ring-border",
@@ -212,6 +210,11 @@ const ServiceCatalog = ({
                         </span>
                       )}
                     </span>
+                    {active && (
+                      <span className="service-catalog-check ml-auto grid size-5 shrink-0 place-items-center rounded-full" aria-hidden>
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -364,7 +367,7 @@ const FamilyTile = ({ family, active, disabled, onClick }) => (
     aria-pressed={active}
     onClick={onClick}
     className={cn(
-      "group relative flex cursor-pointer flex-col items-center gap-2 overflow-hidden rounded-2xl border bg-card px-3 pb-2.5 pt-4 text-left shadow-xs transition-all duration-150",
+      "service-catalog-card group relative flex cursor-pointer flex-col items-center gap-2 overflow-hidden rounded-2xl border bg-card px-3 pb-2.5 pt-4 text-left shadow-xs transition-all duration-150",
       "hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[0.99]",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
       "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0",
@@ -397,8 +400,8 @@ const FamilyTile = ({ family, active, disabled, onClick }) => (
       </span>
     )}
     {active && (
-      <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-brand shadow-sm dark:bg-chart-2">
-        <Check size={12} className="text-white" strokeWidth={3} aria-hidden />
+      <span className="service-catalog-check absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full shadow-sm">
+        <Check size={12} strokeWidth={3} aria-hidden />
       </span>
     )}
   </button>
@@ -444,7 +447,7 @@ const HitRow = ({ hit, disabled, onClick }) => {
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-2 pr-3 text-left shadow-xs transition-all",
+        "service-catalog-card flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-2 pr-3 text-left shadow-xs transition-all",
         "hover:border-primary/50 hover:shadow-md focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
         "disabled:cursor-not-allowed disabled:opacity-50",
       )}

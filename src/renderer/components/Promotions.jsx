@@ -856,7 +856,7 @@ const Promotions = () => {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
+        <TabsList className="ml-auto flex w-fit max-w-full">
           <TabsTrigger value="products">De productos</TabsTrigger>
           <TabsTrigger value="groups">Por categoría o marca</TabsTrigger>
           <TabsTrigger value="bundles">Paquetes</TabsTrigger>

@@ -1,5 +1,6 @@
 import { CreditCard, DollarSign, Landmark, RotateCcw, ShoppingCart, Zap } from "lucide-react";
 import { Button } from "../ui/button";
+import { Hint } from "../ui/hint";
 import { cn } from "@/lib/utils";
 import { money } from "./serviceMoney";
 
@@ -20,25 +21,26 @@ const PaymentMethods = ({ value, onChange, disabled }) => (
     {METHODS.map(({ key, label, Icon }) => {
       const active = value === key;
       return (
-        <button
-          key={key}
-          type="button"
-          title={label}
-          aria-pressed={active}
-          disabled={disabled}
-          onClick={() => onChange?.(key)}
-          className={cn(
-            "flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-semibold transition-all duration-150",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-            active
-              ? "bg-card text-primary shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-            disabled && "cursor-not-allowed opacity-60",
-          )}
-        >
-          <Icon size={14} aria-hidden />
-          <span className="truncate">{key === "transfer" ? "Transf." : label}</span>
-        </button>
+        <Hint key={key} label={label}>
+          <button
+            type="button"
+            aria-label={label}
+            aria-pressed={active}
+            disabled={disabled}
+            onClick={() => onChange?.(key)}
+            className={cn(
+              "flex h-9 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-semibold transition-all duration-150",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+              active
+                ? "bg-card text-primary shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+              disabled && "cursor-not-allowed opacity-60",
+            )}
+          >
+            <Icon size={14} aria-hidden />
+            <span className="truncate">{key === "transfer" ? "Transf." : label}</span>
+          </button>
+        </Hint>
       );
     })}
   </div>

@@ -119,68 +119,73 @@ const CreditHistory = ({ onOpenCustomer }) => {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={preset} onValueChange={pickPreset}>
-          <TabsList aria-label="Periodo">
-            {PRESETS.map((p) => (
-              <TabsTrigger key={p.key} value={p.key}>
-                {p.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <DateRangePicker
-          value={preset === "custom" ? range : null}
-          onApply={applyRange}
-          placeholder="Rango"
-          align="start"
-        />
-        <div className="relative ml-auto w-full sm:w-64">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar cliente…"
-            className="h-10 pl-9"
-            aria-label="Buscar cliente en los movimientos"
-          />
-        </div>
-      </div>
-
-      <Tabs value={type} onValueChange={setType}>
-        <TabsList aria-label="Tipo de movimiento" className="h-auto flex-wrap justify-start">
-          {TYPES.map((t) => (
-            <TabsTrigger key={t.key} value={t.key}>
-              {t.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      <div className="max-h-[calc(100vh-27rem)] min-h-48 overflow-auto rounded-xl border border-border bg-card shadow-md">
-        {loading && !data ? (
-          <div className="space-y-2 p-4">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-14 w-full rounded-lg" />
-            ))}
+      <div className="rounded-xl border border-border bg-card shadow-md">
+        <div className="flex flex-wrap items-start gap-3 border-b border-border p-4">
+          <div className="relative w-full sm:w-[clamp(16rem,calc(100%_-_29rem),26rem)]">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar cliente…"
+              className="h-10 pl-9"
+              aria-label="Buscar cliente en los movimientos"
+            />
           </div>
-        ) : movements.length === 0 ? (
-          <EmptyState
-            className="py-12"
-            title={data?.error ? "No se pudo cargar el historial" : "Sin movimientos en este periodo"}
-            description={
-              data?.error ||
-              "Aquí aparecen las ventas fiadas, abonos, ajustes y cancelaciones de todos los clientes."
-            }
-          />
-        ) : (
-          <CreditMovementList movements={movements} showCustomer onOpenCustomer={onOpenCustomer} />
-        )}
+          <div className="flex min-w-0 flex-1 basis-[min(100%,28rem)] flex-col items-end gap-2">
+            <Tabs value={type} onValueChange={setType}>
+              <TabsList aria-label="Tipo de movimiento" className="min-h-10 h-auto max-w-full flex-wrap justify-end">
+                {TYPES.map((t) => (
+                  <TabsTrigger key={t.key} value={t.key} className="h-8">
+                    {t.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Tabs value={preset} onValueChange={pickPreset}>
+                <TabsList aria-label="Periodo">
+                  {PRESETS.map((p) => (
+                    <TabsTrigger key={p.key} value={p.key}>
+                      {p.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+              <DateRangePicker
+                value={preset === "custom" ? range : null}
+                onApply={applyRange}
+                placeholder="Rango"
+                align="end"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="max-h-[calc(100vh-27rem)] min-h-48 overflow-auto rounded-b-xl">
+          {loading && !data ? (
+            <div className="space-y-2 p-4">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-14 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : movements.length === 0 ? (
+            <EmptyState
+              className="py-12"
+              title={data?.error ? "No se pudo cargar el historial" : "Sin movimientos en este periodo"}
+              description={
+                data?.error ||
+                "Aquí aparecen las ventas fiadas, abonos, ajustes y cancelaciones de todos los clientes."
+              }
+            />
+          ) : (
+            <CreditMovementList movements={movements} showCustomer onOpenCustomer={onOpenCustomer} />
+          )}
+        </div>
       </div>
     </div>
   );

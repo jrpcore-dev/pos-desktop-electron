@@ -1933,7 +1933,7 @@ const EndOfDay = () => {
                         value={turnoSearch}
                         onChange={(e) => setTurnoSearch(e.target.value)}
                         placeholder="Buscar folio, producto o motivo"
-                        className="h-9 w-[250px] pl-9"
+                        className="h-9 w-[288px] pl-9"
                       />
                     </div>
 

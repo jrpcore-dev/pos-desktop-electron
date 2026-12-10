@@ -12,6 +12,11 @@ export const releaseNotes = [
         description:
           "El total suma los importes redondeados que ves por producto. Ese mismo importe se usa al cobrar y aparece en el ticket.",
       },
+      {
+        title: "Nuevo diseño de navegación y pantallas",
+        description:
+          "La barra lateral, el fondo y el foco de los formularios se renovaron. También se actualizó la presentación del carrito, los reportes, inventario, clientes, fiado, servicios y respaldos.",
+      },
     ],
   },
   {

@@ -28,6 +28,8 @@ const GRID_CLS = {
   default: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4",
 };
 
+const DARK_PRODUCT_SURFACE = "dark:border-[#34485d] dark:bg-[#202d3c]";
+
 const STORAGE_KEY = "quickAccessIds";
 const TAB_STORAGE_KEY = "quickAccessTab";
 const TOP_HIDDEN_STORAGE_KEY = "quickAccessHiddenTop";
@@ -253,7 +255,7 @@ const QuickProductsGrid = React.memo(
       <div className="flex flex-col items-center px-4 pb-2 pt-1">
         <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2">
           <Tabs value={tab} onValueChange={changeTab}>
-            <TabsList aria-label="Productos rápidos">
+            <TabsList aria-label="Productos rápidos" className="dark:border-0 dark:bg-[#223144] dark:text-slate-300">
               {TABS.map((t) => (
                 <TabsTrigger key={t.id} value={t.id} className="font-semibold">
                   {t.label}
@@ -298,7 +300,7 @@ const QuickProductsGrid = React.memo(
         {products === null ? (
           <div className={cn("grid w-full gap-2.5", GRID_CLS[compact ? "compact" : "default"])}>
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="flex h-[6.5rem] items-center gap-3 rounded-xl border border-border bg-card p-2.5">
+              <div key={i} className={cn("flex h-[6.5rem] items-center gap-3 rounded-xl border border-border bg-card p-2.5", DARK_PRODUCT_SURFACE)}>
                 <Skeleton className="size-[4.25rem] shrink-0 rounded-lg" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-3 w-4/5" />
@@ -327,7 +329,11 @@ const QuickProductsGrid = React.memo(
                 <div
                   key={p.id}
                   onClick={() => onAddProduct(p)}
-                  className="group relative flex h-[6.5rem] w-full cursor-pointer select-none items-center gap-3 overflow-hidden rounded-xl border border-border/70 bg-card p-2.5 text-left shadow-[0_3px_6px_-2px_rgba(0,0,0,0.20)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md active:translate-y-0 active:scale-[0.985] active:shadow-sm"
+                  className={cn(
+                    "group relative flex h-[6.5rem] w-full cursor-pointer select-none items-center gap-3 overflow-hidden rounded-xl border border-border/70 bg-card p-2.5 text-left shadow-[0_3px_6px_-2px_rgba(0,0,0,0.20)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md active:translate-y-0 active:scale-[0.985] active:shadow-sm",
+                    DARK_PRODUCT_SURFACE,
+                    "dark:hover:border-[#5790ab] dark:hover:bg-[#27384a]",
+                  )}
                 >
                   {/* Foto del producto; sin foto, iniciales con la paleta de marca. */}
                   <div className="relative shrink-0">

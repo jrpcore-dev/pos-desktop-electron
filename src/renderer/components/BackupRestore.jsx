@@ -11,8 +11,8 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { CardSkeleton } from "./Skeletons";
 import { ConfirmDialog } from "./ui/confirm";
+import { StatCard } from "./ui/stat-card";
 import {
   Button,
   Badge,
@@ -306,32 +306,28 @@ const BackupRestore = () => {
 
   const stats = [
     {
-      label: "Total Respaldos",
+      label: "Total de respaldos",
       value: String(backups.length),
       icon: Database,
-      cls: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-      hover: "hover:border-amber-500/40",
+      tone: "warning",
     },
     {
-      label: "Espacio Utilizado",
+      label: "Espacio utilizado",
       value: totalSize ? formatSize(totalSize) : "0 B",
       icon: HardDrive,
-      cls: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
-      hover: "hover:border-sky-500/40",
+      tone: "info",
     },
     {
-      label: "Último Respaldo",
-      value: lastBackup ? formatMXDate(lastBackup.date) : "—",
+      label: "Último respaldo",
+      value: <span className="block whitespace-normal text-xl">{lastBackup ? formatMXDate(lastBackup.date) : "—"}</span>,
       icon: CalendarClock,
-      cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-      hover: "hover:border-emerald-500/40",
+      tone: "success",
     },
     {
       label: "Ubicación",
-      value: "Documentos\\POSBackups",
+      value: <span className="block whitespace-normal break-all text-base">{"Documentos\\POSBackups"}</span>,
       icon: FolderOpen,
-      cls: "bg-primary/10 text-primary",
-      hover: "hover:border-primary/40",
+      tone: "primary",
     },
   ];
 
@@ -404,33 +400,11 @@ const BackupRestore = () => {
         </div>
       )}
 
-      {loading ? (
-        <CardSkeleton count={4} />
-      ) : (
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {stats.map((s) => {
-            const Icon = s.icon;
-            return (
-              <div
-                key={s.label}
-                className={`flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${s.hover || ""}`}
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold uppercase leading-tight tracking-wide text-muted-foreground">
-                    {s.label}
-                  </p>
-                  <p className="mt-2 break-all text-sm font-semibold leading-tight text-foreground">
-                    {s.value}
-                  </p>
-                </div>
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${s.cls}`}>
-                  <Icon size={18} />
-                </span>
-              </div>
-            );
-          })}
-        </section>
-      )}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map(({ label, value, icon: Icon, tone }) => (
+          <StatCard key={label} prominent size="sm" label={label} value={value} icon={<Icon />} tone={tone} loading={loading} />
+        ))}
+      </section>
 
       {/* Bloque 6 · durabilidad: copia externa, caja designada y promoción */}
       <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
@@ -543,7 +517,7 @@ const BackupRestore = () => {
       </section>
 
       {loading && (
-        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
           <div className="border-b border-border px-4 py-3">
             <Skeleton className="h-5 w-44" />
           </div>
@@ -595,7 +569,7 @@ const BackupRestore = () => {
       )}
 
       {!loading && backups.length > 0 ? (
-        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <h2 className="text-sm font-semibold text-foreground">
               Respaldos guardados

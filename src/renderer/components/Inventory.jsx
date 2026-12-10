@@ -394,7 +394,7 @@ const ProductRow = React.memo(
         }
       >
         <STableCell className="px-4 [&_.s-cell]:px-2">
-          <div className="flex items-center gap-1.5 overflow-hidden">
+          <div className="flex items-center gap-2.5 overflow-hidden">
             <SAvatar className="h-9 w-9 shrink-0 rounded-md">
               {product.image_path ? (
                 <SAvatarImage
@@ -411,7 +411,7 @@ const ProductRow = React.memo(
             <div className="min-w-0 overflow-hidden">
               <div className="flex items-center gap-1">
                 <span
-                  className={`text-sm font-semibold leading-tight text-foreground ${
+                  className={`min-w-0 text-sm font-bold leading-tight text-foreground ${
                     dataFiltered ? "truncate" : "line-clamp-1"
                   }`}
                 >
@@ -453,33 +453,32 @@ const ProductRow = React.memo(
                     />
                   )}
               </div>
-              <span className="block truncate text-xs text-muted-foreground">
-                {product.brand || ""}
-              </span>
+              {(product.brand || product.barcode) && (
+                <div className="flex min-w-0 items-center gap-1.5 text-xs leading-tight text-muted-foreground">
+                  {product.brand && <span className="min-w-0 truncate">{product.brand}</span>}
+                  {product.brand && product.barcode && <span aria-hidden="true">·</span>}
+                  {product.barcode && (
+                    <span className="min-w-0 truncate tabular-nums" title={String(product.barcode)}>
+                      {product.barcode}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </STableCell>
-        <STableCell className="px-4 text-right">
-          {hasPromo ? (
-            <div>
-              <span className="block text-xs text-muted-foreground line-through">
-                {fmtMoney(product.price)}
-              </span>
-              <span className="flex items-center justify-end gap-1">
-                <span className="text-sm font-bold text-red-600 dark:text-red-400">
-                  {fmtMoney(finalPrice)}
-                </span>
-                <PriceMetaIcons product={product} />
-              </span>
-            </div>
-          ) : (
-            <span className="inline-flex items-center justify-end gap-1">
-              <span className="text-sm font-semibold">
-                {fmtMoney(boxPriceDisplay(product))}
-              </span>
-              <PriceMetaIcons product={product} />
+        <STableCell className="whitespace-nowrap px-4 text-right tabular-nums">
+          {hasPromo && (
+            <span className="block text-xs leading-tight text-muted-foreground line-through">
+              {fmtMoney(product.price)}
             </span>
           )}
+          <span className="inline-flex items-center justify-end gap-1.5">
+            <PriceMetaIcons product={product} />
+            <span className={cn("text-base font-bold leading-tight", hasPromo ? "text-red-600 dark:text-red-400" : "text-foreground")}>
+              {fmtMoney(hasPromo ? finalPrice : boxPriceDisplay(product))}
+            </span>
+          </span>
         </STableCell>
         <STableCell className="min-w-[150px] px-4 text-center">
           <STooltip>
@@ -488,7 +487,7 @@ const ProductRow = React.memo(
                 <div className="mb-0.5 text-center text-sm font-medium tabular-nums text-foreground">
                   {fmtStockNumber(product, product.stock)}
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted-foreground/40">
+                <div className={cn("h-2 w-full overflow-hidden rounded-full bg-muted-foreground/40", Number(product.stock) <= 0 && "invisible")}>
                   <div
                     className={cn(
                       "h-full rounded-full transition-all",
@@ -1336,7 +1335,7 @@ const Inventory = () => {
       )}
 
       <div className="mb-5 rounded-xl border border-border bg-card p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
           <div className="space-y-1.5">
             <Label htmlFor="inv-search">Buscar productos</Label>
             <div className="relative">
@@ -1430,7 +1429,7 @@ const Inventory = () => {
                   Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
                     <STableRow key={i}>
                       <STableCell className="px-4">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2.5">
                           <SAvatar className="h-9 w-9 shrink-0 rounded-md">
                             <Skeleton className="h-full w-full rounded-md" />
                           </SAvatar>
@@ -1441,7 +1440,7 @@ const Inventory = () => {
                         </div>
                       </STableCell>
                       <STableCell className="px-4 text-right">
-                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="ml-auto h-4 w-24" />
                       </STableCell>
                       <STableCell className="px-4 text-center">
                         <Skeleton className="h-2 w-16 mx-auto" />

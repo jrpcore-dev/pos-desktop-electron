@@ -19,7 +19,6 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { fmtMoney, fmtQty } from "@/utils/format";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -88,6 +87,8 @@ import {
   ComposedChart,
   Bar,
   Line,
+  LabelList,
+  ReferenceDot,
   PieChart,
   Pie,
   Cell,
@@ -133,17 +134,6 @@ const C = {
   warning: "hsl(var(--warning))",
   muted: "hsl(var(--muted-foreground))",
 };
-
-const CHART_PALETTE = [
-  "hsl(var(--primary))",
-  "hsl(var(--chart-2))",
-  "hsl(var(--chart-4))",
-  "hsl(var(--chart-1))",
-  "hsl(var(--chart-5))",
-  "hsl(var(--chart-3))",
-  "hsl(var(--chart-1) / 0.6)",
-  "hsl(var(--chart-2) / 0.6)",
-];
 
 const UI_PALETTE = [
   "hsl(var(--primary))",
@@ -380,7 +370,7 @@ const ChartTooltip = ({ active, payload, label }) => {
         >
           <span
             className="h-2 w-2 shrink-0 rounded-full"
-            style={{ background: p.color || p.payload?.fill || p.fill }}
+            style={{ background: p.payload?.fill || p.color || p.fill }}
           />
           <span className="min-w-14 text-muted-foreground">{p.name}</span>
           <span className="ml-auto font-bold text-foreground">
@@ -421,6 +411,63 @@ const UnitTooltip = ({ active, payload, label }) => {
 // Esquinas de las tarjetas de Reportes: sólo esta pantalla, --radius es global.
 const CARD_RADIUS = "rounded-[1.25rem]";
 
+const rankBars = (rows, dataKey) => {
+  const valueOf = (row) => Number(row[dataKey]) || 0;
+  const values = [...new Set(rows.map(valueOf).filter((value) => value > 0))].sort((a, b) => a - b);
+  const highest = values.at(-1);
+  const lowest = values.length > 1 ? values[0] : undefined;
+
+  return {
+    high: rows.filter((row) => valueOf(row) === highest),
+    low: rows.filter((row) => valueOf(row) === lowest),
+    zero: rows.filter((row) => valueOf(row) === 0),
+    fill: (row) => {
+      const value = valueOf(row);
+      if (value <= 0) return "hsl(var(--border))";
+      if (value === highest) return C.primary;
+      const rank = Math.max(0, values.indexOf(value));
+      const strongestIntermediate = values.length - 2;
+      const runnerUp = "var(--report-bar-runner-up, hsl(var(--chart-1)))";
+      if (rank === strongestIntermediate) return runnerUp;
+      const intensity = 100 * rank / Math.max(1, strongestIntermediate);
+      const lowerTone = `color-mix(in oklab, hsl(var(--chart-1)) ${Math.min(intensity, 50)}%, hsl(var(--chart-2) / 0.4))`;
+      if (intensity <= 50) return lowerTone;
+      return `color-mix(in oklab, ${runnerUp} ${(intensity - 50) * 2}%, ${lowerTone})`;
+    },
+  };
+};
+
+const chartGradients = (id, rows, colorOf, horizontal = false) => (
+  <defs>
+    {rows.map((row, index) => {
+      const gradientId = `${id}-${index}`;
+      const fill = colorOf(row);
+      return (
+        <linearGradient key={gradientId} id={gradientId} x1="0" y1="0" x2={horizontal ? "1" : "0"} y2={horizontal ? "0" : "1"}>
+          <stop offset="0%" stopColor={fill} />
+          <stop offset="100%" stopColor={fill} stopOpacity={0.78} />
+        </linearGradient>
+      );
+    })}
+  </defs>
+);
+
+const BarExtremes = ({ ranking, labelOf, formatValue, highLabel, lowLabel, showZero = false }) => (
+  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-muted-foreground">
+    {[[highLabel, ranking.high], [lowLabel, ranking.low]].map(([label, rows]) => label && rows.length > 0 && (
+      <span key={label}>
+        <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-sm" style={{ background: ranking.fill(rows[0]) }} />
+        {label} <strong className="font-semibold text-foreground">{labelOf(rows[0])}</strong>
+        {rows.length > 1 && ` y ${rows.length - 1} más`}
+        {` · ${formatValue(rows[0])}`}
+      </span>
+    ))}
+    {showZero && ranking.zero.length > 0 && (
+      <span>Sin ventas · {ranking.zero.map(labelOf).join(", ")}</span>
+    )}
+  </div>
+);
+
 // ═══ BLOQUE DE GRÁFICAS + DETALLE (memorizado) ═══
 // React.memo: los renders de Reports (p. ej. al seleccionar un día del
 // calendario) saltan este bloque completo si los datos no cambian,
@@ -443,6 +490,12 @@ const ChartsSection = React.memo(function ChartsSection({
   // Tarjeta de productos: "Más vendidos" (como siempre) o "Movimiento" (día
   // por día contra el periodo anterior). Es otra vista, no reemplaza.
   const [prodView, setProdView] = React.useState("top");
+  const chartId = React.useId();
+  const hourGradientId = `${chartId}-hour`;
+  const incomeGradientId = `${chartId}-income`;
+  const productGradientId = `${chartId}-product`;
+  const categoryGradientId = `${chartId}-category`;
+  const paymentGradientId = `${chartId}-payment`;
   const pieData = [...(summary.byMethod || [])]
     .sort((a, b) => (Number(b.total) || 0) - (Number(a.total) || 0))
     .map((m, i) => ({
@@ -454,25 +507,35 @@ const ChartsSection = React.memo(function ChartsSection({
 
   const prodRows = topProducts.slice(0, 10);
   const hasTrend = trendData.length > 0;
+  const comparisonData = trendData.map((row) => ({
+    ...row,
+    periodLabel: row.date ? `${row.label} ${Number(row.date.slice(-2))}` : row.label,
+  }));
+  const today = mxToday();
+  const incomeRanking = rankBars(comparisonData.filter((row) => (row.date || row.weekStart || today) <= today), "ventas");
+  const hourlyRanking = rankBars(hourly, "count");
+  const productRanking = rankBars(prodRows, "total_sold");
 
 
   const catData = (() => {
-    const map = {};
+    const totals = new Map();
     for (const p of topProducts) {
       const key = p.category_name || "Sin categoría";
-      map[key] = (map[key] || 0) + (p.total_sold || 0);
+      totals.set(key, (totals.get(key) || 0) + (Number(p.total_sold) || 0));
     }
-    return Object.entries(map)
+    return [...totals]
       .sort((a, b) => b[1] - a[1])
-      .map(([name, value], i) => ({
-        name: name.length > 16 ? `${name.slice(0, 15)}…` : name,
-        value,
-        fill: CHART_PALETTE[i % CHART_PALETTE.length],
-      }));
+      .map(([name, value]) => ({ name, value }));
   })();
+  const categoryRanking = rankBars(catData, "value");
+  const expenseRows = [
+    { label: "Compras de mercancía", count: summary.compraCount, amount: summary.compra, fill: "bg-destructive" },
+    { label: "Otros gastos", count: summary.retiroCount, amount: summary.retiro, fill: "bg-warning" },
+  ];
+  const expenseBreakdownTotal = expenseRows.reduce((total, row) => total + (Number(row.amount) || 0), 0);
 
   return (
-    <section className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <section className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2 dark:[--report-bar-runner-up:#537aa4]">
       {/* Tendencia */}
       <Card wash className={cn(CARD_RADIUS, "min-w-0 lg:col-span-2")}>
         <CardHeader className="pb-0">
@@ -511,6 +574,9 @@ const ChartsSection = React.memo(function ChartsSection({
                   <YAxis fontSize={11} tick={{ fill: C.muted }} tickLine={false} axisLine={false} tickFormatter={(v) => fmtCompact(v)} width={46} />
                   <ReTooltip content={ChartTooltip} />
                   <Area type="monotone" dataKey="ventas" name="Ventas" stroke={C.primary} strokeWidth={2.5} fill="url(#gradVentas)" activeDot={{ r: 5, strokeWidth: 2, stroke: "hsl(var(--card))" }} animationDuration={800} animationEasing="ease-out" />
+                  {incomeRanking.high.map((row) => (
+                    <ReferenceDot key={row.label} x={row.label} y={row.ventas} r={6} fill={C.primary} stroke="hsl(var(--card))" strokeWidth={2} />
+                  ))}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -519,6 +585,14 @@ const ChartsSection = React.memo(function ChartsSection({
               icon={<Receipt className="h-6 w-6" />}
               title="Sin datos para mostrar"
               description="No hay ventas registradas en este período"
+            />
+          )}
+          {!chartLoading && incomeRanking.high.length > 0 && (
+            <BarExtremes
+              ranking={incomeRanking}
+              highLabel={chartMode === "mensual" ? "Semana con más ventas" : "Día con más ventas"}
+              labelOf={(row) => row.periodLabel}
+              formatValue={(row) => fmtMoney(row.ventas)}
             />
           )}
         </CardContent>
@@ -555,12 +629,7 @@ const ChartsSection = React.memo(function ChartsSection({
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={hourly} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
-                  <defs>
-                    <linearGradient id="rpHourGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="hsl(var(--chart-2))" />
-                      <stop offset="100%" stopColor="hsl(var(--chart-1))" />
-                    </linearGradient>
-                  </defs>
+                  {chartGradients(hourGradientId, hourly, hourlyRanking.fill)}
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                   <XAxis
                     dataKey="hour"
@@ -568,7 +637,8 @@ const ChartsSection = React.memo(function ChartsSection({
                     tick={{ fill: C.muted }}
                     tickLine={false}
                     axisLine={false}
-                    interval={1}
+                    interval="preserveStartEnd"
+                    minTickGap={8}
                     tickFormatter={(h) => `${h}h`}
                   />
                   <YAxis
@@ -583,14 +653,23 @@ const ChartsSection = React.memo(function ChartsSection({
                     content={<ChartTooltip />}
                     cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
                   />
-                  <Bar dataKey="count" name="Ventas" radius={[6, 6, 0, 0]} maxBarSize={26} animationDuration={700} animationEasing="ease-out">
-                    {hourly.map((d) => (
-                      <Cell key={d.hour} fill={d.count > 0 ? "url(#rpHourGrad)" : "hsl(var(--border))"} />
+                  <Bar dataKey="count" name="Ventas" fill={C.primary} radius={[6, 6, 0, 0]} maxBarSize={26} animationDuration={700} animationEasing="ease-out">
+                    {hourly.map((d, index) => (
+                      <Cell key={d.hour} fill={`url(#${hourGradientId}-${index})`} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
+          )}
+          {!loading && hourlyRanking.high.length > 0 && (
+            <BarExtremes
+              ranking={hourlyRanking}
+              highLabel="Hora pico"
+              lowLabel="Menor actividad con ventas"
+              labelOf={(row) => `${row.hour}:00`}
+              formatValue={(row) => `${row.count} ${row.count === 1 ? "venta" : "ventas"}`}
+            />
           )}
         </CardContent>
       </Card>
@@ -618,6 +697,7 @@ const ChartsSection = React.memo(function ChartsSection({
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
+                    {chartGradients(paymentGradientId, pieData, (row) => row.fill)}
                     <Pie
                       data={pieData}
                       dataKey="value"
@@ -630,7 +710,7 @@ const ChartsSection = React.memo(function ChartsSection({
                       stroke="hsl(var(--card))"
                     >
                       {pieData.map((p, i) => (
-                        <Cell key={i} fill={p.fill} />
+                        <Cell key={p.name} fill={`url(#${paymentGradientId}-${i})`} />
                       ))}
                     </Pie>
                     <ReTooltip content={ChartTooltip} />
@@ -682,12 +762,14 @@ const ChartsSection = React.memo(function ChartsSection({
         <CardHeader className="pb-0">
           <CardTitle className="text-[15px]">Ingresos vs gastos vs ganancia</CardTitle>
           <CardDescription className="text-xs">
-            Lo cobrado, los gastos y lo que le ganaste a lo vendido · haz clic en una semana para profundizar
+            {chartMode === "mensual"
+              ? "Totales por semana. Haz clic en una barra para ver el detalle diario."
+              : "Lo cobrado, los gastos y la ganancia por día."}
           </CardDescription>
         </CardHeader>
-        <CardContent key={String(chartLoading)} className="pt-2 vt-reveal">
+        <CardContent key={String(chartLoading)} className="flex min-h-0 flex-1 flex-col pt-2 vt-reveal">
           {chartLoading ? (
-            <div className="flex h-[220px] items-end gap-2 p-3">
+            <div className="flex min-h-[220px] flex-1 items-end gap-2 p-3">
               {[0, 1, 2, 3, 4].map((i) => (
                 <Skeleton key={i} className="flex-1 rounded-t-md" style={{ height: `${50 + ((i * 29) % 50)}%` }} />
               ))}
@@ -695,34 +777,37 @@ const ChartsSection = React.memo(function ChartsSection({
           ) : hasTrend ? (
             <div
               role="img"
-              aria-label="Ingresos, gastos y ganancia por día del período"
+              aria-label={chartMode === "mensual" ? "Ingresos, gastos y ganancia por semana" : "Ingresos, gastos y ganancia por día"}
               className="relative min-h-[220px] w-full flex-1"
             >
               {/* Absoluto: la gráfica toma el alto que le da la tarjeta sin empujarla. */}
               <div className="absolute inset-0">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={trendData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                <ComposedChart data={comparisonData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                  {chartGradients(incomeGradientId, comparisonData, incomeRanking.fill)}
                   <defs>
-                    <linearGradient id="rpIncomeGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="hsl(var(--chart-2))" />
-                      <stop offset="100%" stopColor="hsl(var(--chart-1))" />
+                    <linearGradient id={`${chartId}-expense`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={C.destructive} />
+                      <stop offset="100%" stopColor={C.destructive} stopOpacity={0.78} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                  <XAxis dataKey="label" fontSize={11} tick={{ fill: C.muted }} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="periodLabel" interval={0} fontSize={11} tick={{ fill: C.muted }} tickLine={false} axisLine={false} />
                   <YAxis fontSize={11} tick={{ fill: C.muted }} tickLine={false} axisLine={false} tickFormatter={(v) => fmtCompact(v)} width={46} />
                   <ReTooltip content={ChartTooltip} />
                   <Bar
                     dataKey="ventas"
                     name="Ingresos"
-                    fill="url(#rpIncomeGrad)"
+                    fill={C.primary}
                     radius={[6, 6, 0, 0]}
                     animationDuration={700}
                     animationEasing="ease-out"
                     maxBarSize={36}
                     onClick={(d) => d?.weekStart && onWeekClick(d.weekStart)}
                     style={{ cursor: chartMode === "mensual" ? "pointer" : "default" }}
-                  />
+                  >
+                    {comparisonData.map((row, index) => <Cell key={row.periodLabel} fill={`url(#${incomeGradientId}-${index})`} />)}
+                  </Bar>
                   <Bar
                     dataKey="gastos"
                     name="Gastos"
@@ -734,7 +819,9 @@ const ChartsSection = React.memo(function ChartsSection({
                     maxBarSize={36}
                     onClick={(d) => d?.weekStart && onWeekClick(d.weekStart)}
                     style={{ cursor: chartMode === "mensual" ? "pointer" : "default" }}
-                  />
+                  >
+                    {comparisonData.map((row) => <Cell key={row.periodLabel} fill={`url(#${chartId}-expense)`} />)}
+                  </Bar>
                   <Line type="monotone" dataKey="ganancia" name="Ganancia" stroke={C.success} strokeWidth={2.5} dot={false} animationDuration={900} />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -747,7 +834,17 @@ const ChartsSection = React.memo(function ChartsSection({
               description="No hay ventas registradas en este período"
             />
           )}
-          <div className="mt-2 flex flex-wrap items-center gap-3 border-t pt-2 text-[0.7rem] font-semibold text-muted-foreground">
+          {!chartLoading && hasTrend && (
+            <BarExtremes
+              ranking={incomeRanking}
+              highLabel="Mayor ingreso"
+              lowLabel="Menor ingreso con ventas"
+              labelOf={(row) => row.periodLabel}
+              formatValue={(row) => fmtMoney(row.ventas)}
+              showZero
+            />
+          )}
+          <div className="mt-2 flex shrink-0 flex-wrap items-center gap-3 border-t pt-2 text-[0.7rem] font-semibold text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: C.primary }} /> Ingresos
             </span>
@@ -807,14 +904,9 @@ const ChartsSection = React.memo(function ChartsSection({
                 <BarChart
                   data={prodRows}
                   layout="vertical"
-                  margin={{ top: 4, right: 28, bottom: 0, left: 8 }}
+                  margin={{ top: 4, right: 42, bottom: 0, left: 8 }}
                 >
-                  <defs>
-                    <linearGradient id="rpTopGrad" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor="hsl(var(--chart-1))" />
-                      <stop offset="100%" stopColor="hsl(var(--chart-2))" />
-                    </linearGradient>
-                  </defs>
+                  {chartGradients(productGradientId, prodRows, productRanking.fill, true)}
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
                   <XAxis type="number" fontSize={11} tick={{ fill: C.muted }} tickLine={false} axisLine={false} tickFormatter={(v) => fmtUnits(v)} />
                   <YAxis
@@ -830,12 +922,24 @@ const ChartsSection = React.memo(function ChartsSection({
                     }
                   />
                   <ReTooltip content={UnitTooltip} cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }} />
-                  <Bar dataKey="total_sold" name="Unidades" fill="url(#rpTopGrad)" radius={[0, 6, 6, 0]} maxBarSize={18} animationDuration={700} animationEasing="ease-out" />
+                  <Bar dataKey="total_sold" name="Unidades" fill={C.primary} radius={[0, 6, 6, 0]} maxBarSize={18} animationDuration={700} animationEasing="ease-out">
+                    {prodRows.map((_, index) => <Cell key={index} fill={`url(#${productGradientId}-${index})`} />)}
+                    <LabelList dataKey="total_sold" position="right" formatter={(value) => Number(value) >= 1000 ? fmtUnits(value) : fmtQty(value)} fill={C.muted} fontSize={11} />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
           ) : (
             <EmptyState icon={<ShoppingCart className="h-6 w-6" />} title="Sin productos" description="No hay ventas en este periodo" />
+          )}
+          {prodView === "top" && !topLoading && productRanking.high.length > 0 && (
+            <BarExtremes
+              ranking={productRanking}
+              highLabel="Más vendido"
+              lowLabel="Menor del top 10"
+              labelOf={(row) => row.name}
+              formatValue={fmtSold}
+            />
           )}
         </CardContent>
       </Card>
@@ -865,13 +969,8 @@ const ChartsSection = React.memo(function ChartsSection({
               className="h-[220px] w-full"
             >
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={catData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                  <defs>
-                    <linearGradient id="rpCatGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="hsl(var(--chart-2))" />
-                      <stop offset="100%" stopColor="hsl(var(--chart-1))" />
-                    </linearGradient>
-                  </defs>
+                <BarChart data={catData} margin={{ top: 18, right: 8, bottom: 0, left: 0 }}>
+                  {chartGradients(categoryGradientId, catData, categoryRanking.fill)}
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                   <XAxis
                     dataKey="name"
@@ -883,10 +982,14 @@ const ChartsSection = React.memo(function ChartsSection({
                     angle={catData.length > 4 ? -16 : 0}
                     textAnchor={catData.length > 4 ? "end" : "middle"}
                     height={catData.length > 4 ? 52 : 28}
+                    tickFormatter={(name) => name.length > 16 ? `${name.slice(0, 15)}…` : name}
                   />
                   <YAxis fontSize={11} tick={{ fill: C.muted }} tickLine={false} axisLine={false} width={34} />
                   <ReTooltip content={UnitTooltip} cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }} />
-                  <Bar dataKey="value" name="Unidades" fill="url(#rpCatGrad)" radius={[6, 6, 0, 0]} maxBarSize={40} animationDuration={700} animationEasing="ease-out" />
+                  <Bar dataKey="value" name="Unidades" fill={C.primary} radius={[6, 6, 0, 0]} maxBarSize={40} animationDuration={700} animationEasing="ease-out">
+                    {catData.map((row, index) => <Cell key={row.name} fill={`url(#${categoryGradientId}-${index})`} />)}
+                    {catData.length <= 8 && <LabelList dataKey="value" position="top" formatter={fmtUnits} fill={C.muted} fontSize={11} />}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -897,13 +1000,23 @@ const ChartsSection = React.memo(function ChartsSection({
               description="Aún no hay ventas registradas"
             />
           )}
+          {!topLoading && categoryRanking.high.length > 0 && (
+            <BarExtremes
+              ranking={categoryRanking}
+              highLabel="Mayor venta"
+              lowLabel="Menor venta"
+              labelOf={(row) => row.name}
+              formatValue={(row) => `${fmtQty(row.value)} uds`}
+            />
+          )}
         </CardContent>
       </Card>
-      <Card wash className={cn(CARD_RADIUS, "min-w-0 overflow-hidden")}>
-        <CardHeader className="border-b bg-muted/20 pb-3">
+      <Card wash className={cn(CARD_RADIUS, "flex min-w-0 flex-col overflow-hidden")}>
+        <CardHeader className="pb-0">
           <CardTitle className="text-[15px]">Gastos por tipo</CardTitle>
+          <CardDescription className="text-xs">Importe y movimientos del periodo</CardDescription>
         </CardHeader>
-        <CardContent key={String(loading)} className="p-0 vt-reveal">
+        <CardContent key={String(loading)} className="flex flex-1 flex-col pt-2 vt-reveal">
           {loading ? (
             <div className="space-y-2 p-4">
               {[0, 1].map((i) => (
@@ -911,59 +1024,53 @@ const ChartsSection = React.memo(function ChartsSection({
               ))}
             </div>
           ) : summary.expensesCount > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>
-                    Tipo
-                  </TableHead>
-                  <TableHead className="text-right">
-                    Movimientos
-                  </TableHead>
-                  <TableHead className="text-right">
-                    Total
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow className="hover:bg-muted/30">
-                  <TableCell className="px-4 py-2.5">
-                    <Badge variant="outline" className="border-destructive/20 bg-destructive/5 text-[0.7rem] font-bold uppercase text-destructive">
-                      Compras de mercancía
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                    {summary.compraCount}
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 text-right font-bold tabular-nums text-destructive">
-                    -{fmtMoney(summary.compra)}
-                  </TableCell>
-                </TableRow>
-                <TableRow className="hover:bg-muted/30">
-                  <TableCell className="px-4 py-2.5">
-                    <Badge variant="outline" className="border-warning/25 bg-warning/10 text-[0.7rem] font-bold uppercase text-warning">
-                      Otros gastos
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 text-right tabular-nums text-foreground">
-                    {summary.retiroCount}
-                  </TableCell>
-                  <TableCell className="px-4 py-2.5 text-right font-bold tabular-nums text-destructive">
-                    -{fmtMoney(summary.retiro)}
-                  </TableCell>
-                </TableRow>
-                <TableRow className="bg-muted/30 hover:bg-muted/30">
-                  <TableCell colSpan={2} className="px-4 py-3 text-right text-sm font-bold text-foreground">
-                    TOTAL
-                  </TableCell>
-                  <TableCell className="px-4 py-3 text-right text-sm font-bold text-destructive tabular-nums">
-                    -{fmtMoney(summary.expensesTotal)}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
+            <>
+              <Table containerClassName="flex-1 rounded-lg border border-border" className="h-full">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>
+                      Tipo
+                    </TableHead>
+                    <TableHead className="text-right">
+                      Movimientos
+                    </TableHead>
+                    <TableHead className="text-right">
+                      Total
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {expenseRows.map(({ label, count, amount, fill }) => {
+                    const share = expenseBreakdownTotal > 0
+                      ? Math.max(0, Math.min(100, (100 * amount) / expenseBreakdownTotal))
+                      : 0;
+                    return (
+                      <TableRow key={label} className="hover:bg-muted/30">
+                        <TableCell className="px-4 py-3">
+                          <span className="font-medium text-foreground">{label}</span>
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <span aria-hidden="true" className="relative h-1.5 w-24 overflow-hidden rounded-full bg-muted">
+                              <span className={cn("absolute inset-y-0 left-0 rounded-full", fill)} style={{ width: `${share}%` }} />
+                            </span>
+                            <span className="text-xs tabular-nums text-muted-foreground">{Math.round(share)}%</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="px-4 py-3 text-right tabular-nums">{count}</TableCell>
+                        <TableCell className="px-4 py-3 text-right font-semibold tabular-nums text-destructive">-{fmtMoney(amount)}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <div className="shrink-0 pt-4">
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
+                  <span className="font-semibold text-foreground">Total de gastos</span>
+                  <strong className="tabular-nums text-destructive">-{fmtMoney(summary.expensesTotal)}</strong>
+                </div>
+              </div>
+            </>
           ) : (
-            <div className="flex flex-col items-center gap-2 py-8 text-center">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
               <Ban className="h-8 w-8 text-muted-foreground opacity-40" />
               <p className="text-sm text-muted-foreground">
                 No hay gastos en este período
@@ -1376,7 +1483,7 @@ const Reports = () => {
         const ds = toDateStr(d);
         const v = dayMap[ds]?.ventas || 0;
         const g = expMap[ds] || 0;
-        return { label, ventas: v, gastos: g, utilidad: v - g, ganancia: gainMap[ds] || 0, isToday: ds === today };
+        return { label, date: ds, ventas: v, gastos: g, utilidad: v - g, ganancia: gainMap[ds] || 0, isToday: ds === today };
       });
       setTrendData(pts);
     } else {

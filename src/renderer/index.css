@@ -125,6 +125,30 @@
   --tw-ring-color: var(--form-focus-halo);
 }
 
+.service-catalog-card[aria-pressed="true"] {
+  background-color: var(--service-card-selected-bg, #ecf4f8);
+  border-color: var(--service-card-selected-border, #a8c4d4);
+  box-shadow: inset 0 0 0 1px var(--service-card-selected-border, #a8c4d4);
+}
+
+.service-catalog-card:focus-visible {
+  box-shadow: 0 0 0 1px var(--service-card-focus, #072d44), 0 0 0 4px var(--service-card-halo, var(--form-focus-halo));
+}
+
+.service-catalog-check {
+  background-color: var(--service-card-check, hsl(var(--form-focus-border)));
+  color: var(--service-card-check-ink, #fff);
+}
+
+.dark .service-catalog-card {
+  --service-card-selected-bg: color-mix(in srgb, hsl(var(--card)), hsl(var(--chart-2)) 12%);
+  --service-card-selected-border: hsl(var(--chart-2) / 45%);
+  --service-card-focus: hsl(var(--ring));
+  --service-card-halo: hsl(199 37% 62% / 25%);
+  --service-card-check: hsl(var(--chart-2));
+  --service-card-check-ink: hsl(var(--background));
+}
+
 .dark :is(.form-input:focus-visible, .form-input-group:focus-within) {
   --tw-ring-color: hsl(199 37% 62% / 25%);
 }

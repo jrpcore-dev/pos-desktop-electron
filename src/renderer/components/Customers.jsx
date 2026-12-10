@@ -550,8 +550,8 @@ const Customers = () => {
 
       {/* Con fiado: la lista de clientes o el historial de todos sus movimientos. */}
       {creditOn && (
-        <Tabs value={view} onValueChange={setView} className="mb-4">
-          <TabsList aria-label="Vista">
+        <Tabs value={view} onValueChange={setView} className="mb-5 flex justify-center">
+          <TabsList aria-label="Vista" className="grid w-full max-w-[22rem] grid-cols-2">
             <TabsTrigger value="clientes">
               <Users className="size-4" aria-hidden />
               Clientes
@@ -604,24 +604,33 @@ const Customers = () => {
       </div>
       )}
 
-      <div className="relative mb-5 max-w-sm">
-        <Search
-          size={16}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <Input
-          ref={searchRef}
-          type="search"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Buscar clientes..."
-          className="h-10 pl-9"
-          aria-label="Buscar clientes"
-        />
-      </div>
-
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
+          <div className="relative w-full sm:max-w-[26rem]">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              ref={searchRef}
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar clientes…"
+              className="h-10 pl-9"
+              aria-label="Buscar clientes"
+            />
+          </div>
+          {creditOn && (
+            <Tabs className="ml-auto" value={onlyDebt ? "debt" : "all"} onValueChange={(value) => setOnlyDebt(value === "debt")}>
+              <TabsList aria-label="Filtrar clientes por saldo">
+                <TabsTrigger value="all">Todos</TabsTrigger>
+                <TabsTrigger value="debt" disabled={creditStatus !== "ready"}>Con adeudo</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+        </div>
         <Table containerClassName="max-h-[calc(100vh-21rem)]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">

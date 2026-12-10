@@ -9,8 +9,7 @@ const TabsList = React.forwardRef(({ className, ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      // El riel usa el tono del sidebar para destacar sobre el fondo de página.
-      "inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-border bg-sidebar p-1 text-foreground/70",
+      "inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-border bg-[#d1dde9] p-1 text-foreground/70 dark:bg-sidebar",
       className
     )}
     {...props}
