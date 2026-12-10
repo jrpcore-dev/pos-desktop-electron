@@ -59,8 +59,10 @@ const CartItem = React.memo(
     onQuantityChange,
     onRemove,
     onDiscount,
+    round,
     flash = false,
   }) => {
+    const roundValue = round || ((v) => v);
     const promo = linePromo(item);
     const fullyBundled = item.bundleUnits > 0 && item.bundleUnits >= item.quantity;
     const fp = lineUnitPrice(item, item.quantity);
@@ -161,7 +163,7 @@ const CartItem = React.memo(
 
           <div className="text-right">
             <p className="text-lg font-bold leading-6 tabular-nums text-foreground">
-              {fmtMoney(payable)}
+              {fmtMoney(roundValue(payable))}
             </p>
             {savings >= 0.005 && (
               <p className="text-xs font-medium text-success">Ahorro {fmtMoney(savings)}</p>

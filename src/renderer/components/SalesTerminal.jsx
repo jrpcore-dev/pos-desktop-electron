@@ -60,7 +60,7 @@ import {
 } from "../utils/cartMath";
 import { buildReceiptHTML } from "../utils/receiptTemplate";
 import { prepareTicketLogo } from "../utils/logo";
-import { fmtMoney, fmtMoneyAbs, fmtMoneySigned } from "../utils/format";
+import { fmtMoney, fmtMoneyAbs } from "../utils/format";
 import { setSaleInProgress } from "../utils/posState";
 import {
   getScaleConfig,
@@ -83,7 +83,11 @@ const roundCash = (amount) => {
   return Number((Math.round(amount / roundStep) * roundStep).toFixed(2));
 };
 
-const toCents = (amount) => Math.round(amount * 100);
+const noRound = (amount) => amount;
+const cashLineTotal = (item) => {
+  const amount = lineTotal(item, item.quantity);
+  return item.recharge ? amount : roundCash(amount);
+};
 
 // Estilo reutilizable para las teclas de atajo (barra de contexto + botón
 // Cobrar). Piso de 11px, sombra apagada para que la tecla se lea como hint,
@@ -307,12 +311,21 @@ const processSaleRef = useRef(null);
   const total = cartSummary.total;
 
   const isCashPayment = paymentMethod === "cash";
-  const displaySubtotal = toCents(subtotal) / 100;
-  const displayTotal = isCashPayment
-    ? roundCash(cartSummary.total)
-    : cartSummary.total;
-  const displayDiscountTotal = Math.max(0, toCents(subtotal) - toCents(total)) / 100;
-  const cashRounding = (toCents(displayTotal) - toCents(total)) / 100;
+  const cashTotal = roundEnabled
+    ? pricedCart.reduce((cents, item) => cents + Math.round(cashLineTotal(item) * 100), 0) / 100
+    : total;
+  const cashSubtotal = roundEnabled
+    ? pricedCart.reduce((cents, item) => {
+        const amount = item.price * item.quantity;
+        return cents + Math.round((item.recharge ? amount : roundCash(amount)) * 100);
+      }, 0) / 100
+    : subtotal;
+  const cashDiscountTotal = roundEnabled
+    ? Math.max(0, Math.round((cashSubtotal - cashTotal) * 100)) / 100
+    : cartSummary.discountTotal;
+  const displaySubtotal = isCashPayment ? cashSubtotal : subtotal;
+  const displayTotal = isCashPayment ? cashTotal : total;
+  const displayDiscountTotal = isCashPayment ? cashDiscountTotal : cartSummary.discountTotal;
   // El cambio se deriva del total vigente: si el carrito cambia con el cobro
   // cerrado, al volver a abrirlo ya refleja el total nuevo (antes se quedaba
   // el de la primera vez y dejaba confirmar con efectivo insuficiente).
@@ -363,7 +376,7 @@ const processSaleRef = useRef(null);
         (it.bundleUnits || 0) < it.quantity && it.discount_percent > 0 && promoActiveNow(it);
       return {
         ...it,
-        finalPrice: lineUnitPrice(it, it.quantity),
+        finalPrice: method === "cash" ? cashLineTotal(it) / it.quantity : lineUnitPrice(it, it.quantity),
         basePriceAtSale: it.price,
         discountLabelAtSale: [
           it.discount > 0 && "Descuento aplicado en caja",
@@ -378,9 +391,9 @@ const processSaleRef = useRef(null);
     const payload = retryPayload || {
       cart: cartForSale,
       ...(rechargeLine ? { saleKey: rechargeLine.id } : {}),
-      total: method === "cash" ? roundCash(cartSummary.total) : cartSummary.total,
+      total: method === "cash" ? cashTotal : total,
       paymentMethod: method,
-      discountTotal: cartSummary.discountTotal,
+      discountTotal: method === "cash" ? cashDiscountTotal : cartSummary.discountTotal,
       cashierName: cashier?.name || "Usuario Principal",
       cashierId: cashier?.id ?? null,
       customerId: customer?.id ?? null,
@@ -1635,14 +1648,17 @@ if (e.key === "Tab" && !isEditable) {
   };
 
   const generateReceiptHTML = (method, paperWidthMm, creditInfo, recharges = []) => {
-    const effTotal = method === "cash" ? roundCash(total) : total;
-    const showDiscounts = displayDiscountTotal > 0;
+    const isCash = method === "cash";
+    const effTotal = isCash ? cashTotal : total;
+    const receiptSubtotal = isCash ? cashSubtotal : subtotal;
+    const receiptDiscount = isCash ? cashDiscountTotal : cartSummary.discountTotal;
+    const showDiscounts = receiptDiscount >= 0.005;
     let rechargeIndex = 0;
     const items = pricedCart.map((item) => {
       const recharge = item.recharge ? recharges[rechargeIndex++] : null;
       const promo = linePromo(item);
       const fp = lineUnitPrice(item, item.quantity);
-      const lt = lineTotal(item, item.quantity);
+      const lt = isCash ? cashLineTotal(item) : lineTotal(item, item.quantity);
       const unit = item.isWeightItem
         ? "kg"
         : item.isBoxItem
@@ -1695,10 +1711,9 @@ if (e.key === "Tab" && !isEditable) {
       date: new Date(),
       cashierName: cashier?.name || "Usuario Principal",
       items,
-      subtotal: displaySubtotal,
+      subtotal: showDiscounts ? receiptSubtotal : effTotal,
       showDiscounts,
-      discountTotal: displayDiscountTotal,
-      cashRounding: (toCents(effTotal) - toCents(total)) / 100,
+      discountTotal: receiptDiscount,
       total: effTotal,
       methodLabel:
         method === "card"
@@ -1906,6 +1921,7 @@ if (e.key === "Tab" && !isEditable) {
                       onQuantityChange={updateQuantity}
                       onRemove={removeWithCollapse}
                       onDiscount={openDiscountDialog}
+                      round={isCashPayment && !item.recharge ? roundCash : noRound}
                       flash={cartFlashKey === lineKeyOf(item)}
                     />
                   </div>
@@ -1920,38 +1936,26 @@ if (e.key === "Tab" && !isEditable) {
         >
           {/* Totales tipo ticket */}
           <div className="mb-2.5 flex flex-col gap-0.5">
-            {(displayDiscountTotal > 0 || cashRounding !== 0) && (
-              <div className="flex items-baseline justify-between">
-                <span className="text-sm font-medium text-muted-foreground">
-                  Subtotal
-                </span>
-                <span className="text-base font-bold tabular-nums text-foreground">
-                  {fmtMoney(displaySubtotal)}
-                </span>
-              </div>
-            )}
             {displayDiscountTotal > 0 && (
-              <div className="flex items-baseline justify-between">
-                <span className="text-sm font-medium text-destructive">
-                  Descuentos
-                </span>
-                <span className="text-base font-bold tabular-nums text-destructive">
-                  -{fmtMoney(displayDiscountTotal)}
-                </span>
-              </div>
-            )}
-            {cashRounding !== 0 && (
-              <div className="flex items-baseline justify-between">
-                <span className="text-sm font-medium text-muted-foreground">
-                  Redondeo en efectivo
-                </span>
-                <span className="text-base font-bold tabular-nums text-foreground">
-                  {fmtMoneySigned(cashRounding)}
-                </span>
-              </div>
-            )}
-            {(displayDiscountTotal > 0 || cashRounding !== 0) && (
-              <div className="my-1.5 border-t border-dashed border-border" />
+              <>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm font-medium text-muted-foreground">
+                    Subtotal
+                  </span>
+                  <span className="text-base font-bold tabular-nums text-foreground">
+                    {fmtMoney(displaySubtotal)}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm font-medium text-destructive">
+                    Descuentos
+                  </span>
+                  <span className="text-base font-bold tabular-nums text-destructive">
+                    -{fmtMoney(displayDiscountTotal)}
+                  </span>
+                </div>
+                <div className="my-1.5 border-t border-dashed border-border" />
+              </>
             )}
             <div className="flex items-end justify-between gap-3">
               <div className="flex flex-col">
