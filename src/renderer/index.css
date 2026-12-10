@@ -6,6 +6,129 @@
    clases dark: se desfasan del botón de tema. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+.app-sidebar {
+  --sidebar: 201 76% 15%;
+  --foreground: 205 40% 97%;
+  --muted-foreground: 204 27% 89%;
+  --border: 201 26% 33%;
+  --background: 201 76% 15%;
+  --brand: 194 65% 78%;
+  --chart-2: var(--brand);
+  --ring: var(--brand);
+  --success: 157 62% 66%;
+  --app-sidebar-top: #102d42;
+  --app-sidebar-bottom: #195876;
+  color: hsl(var(--foreground));
+  box-shadow: 6px 0 18px -12px rgb(7 45 68 / 0.45);
+  background-image: linear-gradient(165deg in oklab, var(--app-sidebar-top), 62%, var(--app-sidebar-bottom));
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app-sidebar .nav-item-in:hover .sidebar-nav-icon {
+    rotate: -8deg;
+  }
+}
+
+.app-sidebar :is(.nav-item-in, .sidebar-settings-button)[aria-current="page"] {
+  border-radius: 4px;
+  background: linear-gradient(145deg, rgb(220 241 249 / 0.14), rgb(220 241 249 / 0.075));
+}
+
+.app-sidebar .sidebar-nav-icon {
+  color: #9db1c2;
+}
+
+.app-sidebar [aria-current="page"] .sidebar-nav-icon {
+  color: hsl(var(--foreground));
+}
+
+.app-sidebar :is(.nav-item-in, .sidebar-settings-button)[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-top-color: rgb(233 248 255 / 0.70);
+  border-left-color: rgb(233 248 255 / 0.70);
+  border-radius: inherit;
+  mask-image: radial-gradient(ellipse 70% 110% at top left, black 5%, transparent 80%);
+  pointer-events: none;
+}
+
+.app-sidebar .sidebar-nav-indicator {
+  display: none;
+}
+
+.app-sidebar :is(.nav-item-in, .sidebar-settings-button)[aria-current="page"]:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.app-sidebar :is(.sidebar-cash-badge, .sidebar-stock-badge, .sidebar-stock-count) {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+}
+
+.app-sidebar :is(.sidebar-cash-badge, .sidebar-stock-badge) {
+  font-size: 0.8125rem;
+  line-height: 1.1;
+}
+
+.app-sidebar .sidebar-cash-badge {
+  background: #b4efd0;
+  color: #12432d;
+}
+
+.app-sidebar :is(.sidebar-stock-badge, .sidebar-stock-count) {
+  background: #ffd5d5;
+  color: #761e2d;
+}
+
+.app-sidebar .sidebar-cash-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  background: #b4efd0;
+}
+
+.dark .app-sidebar {
+  --app-sidebar-top: #12364b;
+  --app-sidebar-bottom: #0d192b;
+}
+
+.app-workspace {
+  background-color: color-mix(in srgb, #d0d7e1 44%, hsl(var(--background)));
+}
+
+.dark .app-workspace {
+  background-color: color-mix(in srgb, hsl(var(--background)), #072d44 24%);
+}
+
+/* Coinciden con los colores claro y oscuro de la barra nativa de Electron. */
+.app-navbar {
+  background-color: #f6f7f9;
+  box-shadow: inset 0 -1px 0 rgb(7 45 68 / 0.10), 0 3px 8px -5px rgb(7 45 68 / 0.18);
+}
+
+.dark .app-navbar {
+  background-color: #12212f;
+  box-shadow: inset 0 -1px 0 rgb(208 215 225 / 0.11), 0 3px 8px -5px rgb(0 0 0 / 0.32);
+}
+
+:root {
+  --form-focus-border: 202.42 89.19% 21.76%; /* #064469 */
+  --form-focus-halo: rgb(87 144 171 / 0.24); /* #5790AB */
+}
+
+:root:not(.dark) :is(input:focus-visible, textarea:focus-visible, .form-input-group:focus-within) {
+  --ring: var(--form-focus-border);
+}
+
+:root:not(.dark) :is(.form-input:focus-visible, .form-input-group:focus-within) {
+  --tw-ring-color: var(--form-focus-halo);
+}
+
+.dark :is(.form-input:focus-visible, .form-input-group:focus-within) {
+  --tw-ring-color: hsl(199 37% 62% / 25%);
+}
+
 /* ─── Tipografía local (autoalojada, sin CDN) ─────────────────────
    Instrument Sans: UI, textos y cifras (con `tabular-nums` para que
    los números de dinero alineen sin cambiar de familia).
@@ -185,6 +308,8 @@
 
   --chart-1: 218 55% 35%;
   --chart-2: 218 55% 55%;
+  /* El avatar conserva el azul del tema aunque el sidebar redefina chart-2. */
+  --avatar-chart-2: var(--chart-2);
   --chart-3: 218 40% 20%;
   --chart-4: 218 50% 72%;
   --chart-5: 222 47% 12%;

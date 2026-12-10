@@ -641,8 +641,9 @@ const createTray = () => {
 };
 
 const TITLEBAR_COLORS = {
-  light: { color: "#ffffff", symbolColor: "#0f1729" },
-  dark: { color: "#0a0e1a", symbolColor: "#f8fafc" },
+  // Mismos fondos que .app-navbar en el renderer.
+  light: { color: "#f6f7f9", symbolColor: "#0f1729" },
+  dark: { color: "#12212f", symbolColor: "#f8fafc" },
   // Modo marca: para Login/SetupWizard (fondo full-bleed con gradiente
   // hsl(222 47% 14%) -> hsl(218 55% 32%)). Este color aproxima la esquina
   // superior derecha del gradiente para que los controles nativos se
@@ -650,8 +651,8 @@ const TITLEBAR_COLORS = {
   brand: { color: "#1c3259", symbolColor: "#f8fafc" },
   // Atenuados: mismos tonos bajo el fondo oscurecido de un diálogo o panel
   // abierto (≈ bg-black/55), para que la franja no quede como un parche claro.
-  "light-dim": { color: "#737373", symbolColor: "#070a12" },
-  "dark-dim": { color: "#05060c", symbolColor: "#707172" },
+  "light-dim": { color: "#6f6f70", symbolColor: "#070a12" },
+  "dark-dim": { color: "#080f15", symbolColor: "#707172" },
   "brand-dim": { color: "#0d1728", symbolColor: "#707172" },
 };
 const TITLEBAR_HEIGHT = 56; // Alineado con la altura del navbar (h-14)

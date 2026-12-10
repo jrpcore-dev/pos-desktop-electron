@@ -82,6 +82,7 @@ import {
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/confirm";
 import { Kbd } from "./ui/kbd";
+import { InitialsAvatar } from "./ui/initials-avatar";
 import RouteShellSkeleton from "./RouteShellSkeleton";
 import SystemStatus from "./SystemStatus";
 import SyncCenter, { NoticeCard, SyncBellSection, markSyncRead, useSyncSaved } from "./SyncCenter";
@@ -1061,15 +1062,6 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
     }
   }, []);
 
-  const sidebarUserColors = [
-    "hsl(var(--category-1))",
-    "hsl(var(--category-2))",
-    "hsl(var(--category-3))",
-    "hsl(var(--category-4))",
-    "hsl(var(--category-5))",
-    "hsl(var(--category-6))",
-  ];
-
   const renderSidebar = (expanded) => (
     <TooltipProvider delayDuration={0}>
       <div
@@ -1124,13 +1116,13 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                         >
                           <span
                             className={cn(
-                              "absolute left-0 top-1/2 h-7 w-[2px] -translate-y-1/2 rounded-r-full transition-all duration-200",
+                              "sidebar-nav-indicator absolute left-0 top-1/2 h-7 w-[2px] -translate-y-1/2 rounded-r-full transition-all duration-200",
                               isActive ? "bg-brand opacity-100 dark:bg-chart-2" : "opacity-0",
                             )}
                           />
 <span
                             className={cn(
-                              "inline-flex shrink-0 items-center justify-center transition-transform duration-150 group-hover:translate-x-0.5 [&>svg]:h-[22px] [&>svg]:w-[22px]",
+                              "sidebar-nav-icon inline-flex shrink-0 items-center justify-center transition-transform duration-150 group-hover:translate-x-0.5 [&>svg]:h-[22px] [&>svg]:w-[22px]",
                               isActive
                                 ? "text-brand dark:text-chart-2"
                                 : "text-muted-foreground group-hover:text-foreground",
@@ -1142,13 +1134,13 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                           >
                             {item.icon}
                             {inventoryAlert && !expanded && (
-                              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.6rem] font-bold text-white tabular-nums">
+                              <span className="sidebar-stock-count absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.6rem] font-bold text-white tabular-nums">
                                 {lowStockCount > 99 ? "99+" : lowStockCount}
                               </span>
                             )}
                             {item.path === "/end-of-day" &&
                               register?.status === "open" && (
-                                <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-success ring-2 ring-sidebar" />
+                                <span className="sidebar-cash-dot absolute -right-0.5 -top-0.5 size-2 rounded-full bg-success ring-2 ring-sidebar" />
                               )}
                           </span>
                           {expanded && (
@@ -1158,7 +1150,7 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                             item.path === "/end-of-day" &&
                             register?.status === "open" && (
                               <span
-                                className="ml-auto shrink-0 rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-success tabular-nums ring-1 ring-inset ring-success/20"
+                                className="sidebar-cash-badge ml-auto shrink-0 rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-success tabular-nums ring-1 ring-inset ring-success/20"
                                 aria-label={`Efectivo en caja: ${fmtMoney(register.currentCash)}`}
                               >
                                 {fmtMoney(register.currentCash)}
@@ -1211,12 +1203,13 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
             <TooltipTrigger asChild>
               <button
                 onClick={() => navigate("/configuration")}
+                aria-label="Configuración"
                 aria-current={
                   location.pathname === "/configuration" ? "page" : undefined
                 }
                 style={{ animationDelay: "110ms" }}
                 className={cn(
-                  "nav-item-in group flex h-11 cursor-pointer items-center gap-3 rounded-lg text-sm font-medium transition-all duration-150 outline-none",
+                  "nav-item-in group relative flex h-11 cursor-pointer items-center gap-3 rounded-lg text-sm font-medium transition-all duration-150 outline-none",
                   "hover:bg-foreground/[0.06] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                   "text-left",
                   location.pathname === "/configuration"
@@ -1227,13 +1220,13 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
               >
                 <span
                   className={cn(
-                    "inline-flex shrink-0 items-center justify-center transition-transform duration-150 group-hover:translate-x-0.5 [&>svg]:h-[22px] [&>svg]:w-[22px]",
+                    "sidebar-nav-icon inline-flex shrink-0 items-center justify-center transition-transform duration-150 group-hover:translate-x-0.5 [&>svg]:h-[22px] [&>svg]:w-[22px]",
                     location.pathname === "/configuration"
                       ? "text-brand dark:text-chart-2"
                       : "text-muted-foreground group-hover:text-foreground",
                   )}
                 >
-                  <Settings size={22} />
+                  <Settings size={22} aria-hidden="true" />
                 </span>
                 {expanded && <span>Configuración</span>}
               </button>
@@ -1259,17 +1252,15 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
             >
               <ShadcnTooltip>
                 <TooltipTrigger asChild>
-                  <div
-                    className="flex h-9 w-9 shrink-0 cursor-default items-center justify-center rounded-full text-sm font-bold text-white shadow-md ring-2 ring-background"
-                    style={{
-                      backgroundColor:
-                        sidebarUserColors[
-                          (cashier.id ?? 0) % sidebarUserColors.length
-                        ],
-                    }}
-                  >
-                    {(cashier.name || "?").charAt(0).toUpperCase()}
-                  </div>
+                  <span className="inline-flex shrink-0 cursor-default rounded-full bg-card shadow-md ring-2 ring-background">
+                    <InitialsAvatar
+                      id={cashier.id}
+                      name={cashier.name || ""}
+                      letters={1}
+                      solid={cashier.role === "admin"}
+                      className="text-sm"
+                    />
+                  </span>
                 </TooltipTrigger>
                 <TooltipContent side="right" sideOffset={8}>
                   <span className="font-medium">{cashier.name}</span>
@@ -1298,12 +1289,12 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
                     aria-label="Configuración"
                     aria-current={location.pathname === "/configuration" ? "page" : undefined}
                     className={cn(
-                      "flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-all duration-200 outline-none",
+                      "sidebar-settings-button relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-all duration-200 outline-none",
                       "hover:bg-foreground/[0.06] hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-ring",
                       location.pathname === "/configuration" ? "bg-brand/10 text-brand dark:text-chart-2" : "text-muted-foreground",
                     )}
                   >
-                    <Settings size={16} />
+                    <Settings size={16} className="sidebar-nav-icon" aria-hidden="true" />
                   </button>
                 </Hint>
               )}
@@ -1340,12 +1331,12 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen animate-in fade-in-0 bg-page duration-700 ease-out">
+      <div className="app-workspace min-h-screen animate-in fade-in-0 duration-700 ease-out">
         {/* ─── SIDEBAR (fijo, altura completa, se encima al navbar) ─── */}
         <aside
           style={{ width: sideWidth }}
           className={cn(
-            "fixed inset-y-0 left-0 z-50 flex flex-col overflow-hidden border-r border-border bg-sidebar",
+            "app-sidebar fixed inset-y-0 left-0 z-50 flex flex-col overflow-hidden border-r border-border bg-sidebar",
             !resizing && "transition-[width] duration-300 ease-in-out",
           )}
         >
@@ -1421,20 +1412,13 @@ const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
         </aside>
 
         <header
-          className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 bg-card shadow-[0_6px_12px_-10px_rgba(15,23,41,0.22)] dark:bg-background dark:shadow-none"
+          className="app-navbar sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3"
           style={{
             WebkitAppRegion: "drag",
             paddingLeft: sideWidth + 16,
             paddingRight: `calc(${RIGHT_TITLEBAR_PAD} + 14px)`,
           }}
         >
-          <span
-            aria-hidden
-            className="absolute bottom-0 left-0 h-px bg-border"
-            style={{
-              right: `calc(${RIGHT_TITLEBAR_PAD} + 14px)`,
-            }}
-          />
           <div className="flex min-w-0 items-baseline gap-2.5">
             <span className="hidden shrink-0 text-[14px] font-medium text-muted-foreground sm:inline">
               {PAGE_META[location.pathname]?.crumb || "Inicio"}

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 // dentro de la paleta de marca (primary y chart-1/2/3). `solid` lo pinta con
 // primary sólido (p. ej. el propietario en Cajeros).
 
-const TONES = ["--primary", "--chart-1", "--chart-2", "--chart-3"];
+const TONES = ["--primary", "--chart-1", "--avatar-chart-2", "--chart-3"];
 
 export const initialsOf = (name = "", letters = 2) =>
   name
