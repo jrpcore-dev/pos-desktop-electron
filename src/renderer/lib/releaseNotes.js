@@ -5,6 +5,16 @@ export const installedVersion = version;
 // Agrega las notas con la misma versión que se publicará en package.json.
 export const releaseNotes = [
   {
+    version: "2.1.8",
+    changes: [
+      {
+        title: "El costo y el margen ya se ven en las cajas",
+        description:
+          "Las cajas reciben el precio de costo del Host. Inventario muestra el costo y el margen reales, y al registrar una entrada de stock el aviso de cambio de costo compara contra el costo correcto. Al conectarse, cada caja actualiza su copia una sola vez.",
+      },
+    ],
+  },
+  {
     version: "2.1.7",
     changes: [
       {
