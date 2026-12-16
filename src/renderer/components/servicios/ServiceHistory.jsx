@@ -62,7 +62,7 @@ const ServiceHistory = ({ transactions, onRetry, busyFolio }) => {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
         {FILTERS.map((f) => {
           const active = filter === f.key;
           return (
@@ -84,7 +84,7 @@ const ServiceHistory = ({ transactions, onRetry, busyFolio }) => {
       </div>
 
       {/* Movimientos */}
-      <div className="rounded-lg border border-border bg-card">
+      <div className="overflow-hidden rounded-xl border border-border/65">
         {filtered.length === 0 ? (
           <EmptyState
             className="py-12"
@@ -101,7 +101,7 @@ const ServiceHistory = ({ transactions, onRetry, busyFolio }) => {
             }
           />
         ) : (
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-border/65">
             {filtered.map((t) => {
               const retryable = t.status === "unknown" || t.status === "pending";
               return (
@@ -180,7 +180,7 @@ const ServiceHistory = ({ transactions, onRetry, busyFolio }) => {
 };
 
 const Stat = ({ label, value, tone }) => (
-  <div className="rounded-lg border border-border bg-card px-3 py-2">
+  <div className="rounded-xl border border-border/65 bg-muted/80 px-3 py-2.5">
     <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
       {label}
     </p>

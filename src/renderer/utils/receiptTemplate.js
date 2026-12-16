@@ -55,6 +55,9 @@ export function buildReceiptHTML(model) {
     received = 0,
     change = 0,
     paperWidthMm = 58,
+    documentTitle = "DETALLE DE COMPRA",
+    extraNote = "",
+    quoteMode = false,
     // Venta fiada: { customerName, previous, paid, paidMethodLabel, charge, newBalance }
     credit = null,
   } = model || {};
@@ -77,16 +80,17 @@ export function buildReceiptHTML(model) {
     `<div style="text-align:center;font-size:10px">${date.toLocaleDateString("es-MX", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "America/Mexico_City" })}<br>${date.toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City" })}</div>`,
   );
   lines.push(`<div class="sep"></div>`);
-  lines.push(
+  if (!quoteMode) lines.push(
     `<div style="font-size:11px;display:flex;justify-content:space-between"><span>Cajero:</span><span>${esc(cashierName)}</span></div>`,
   );
   lines.push(
-    `<div style="font-size:11px;display:flex;justify-content:space-between"><span>Ticket #:</span><span>${esc(ticketNum)}</span></div>`,
+    `<div style="font-size:11px;display:flex;justify-content:space-between"><span>${quoteMode ? "Cotización #:" : "Ticket #:"}</span><span>${esc(ticketNum)}</span></div>`,
   );
   lines.push(`<div class="sep"></div>`);
   lines.push(
-    `<div style="text-align:center;font-weight:bold;font-size:12px">DETALLE DE COMPRA</div>`,
+    `<div style="text-align:center;font-weight:bold;font-size:12px">${esc(documentTitle)}</div>`,
   );
+  if (extraNote) lines.push(`<div style="text-align:center;font-size:10px;margin:3px 0">${esc(extraNote)}</div>`);
   lines.push(`<div class="sep"></div>`);
 
   items.forEach((it) => {
@@ -136,7 +140,7 @@ export function buildReceiptHTML(model) {
     `<div style="display:flex;justify-content:space-between;font-weight:bold;font-size:16px;padding:1px 0"><span>TOTAL:</span><span>$${pad(total)}</span></div>`,
   );
   lines.push(`<div class="sep"></div>`);
-  lines.push(
+  if (!quoteMode) lines.push(
     `<div style="display:flex;justify-content:space-between;font-size:11px"><span>Metodo:</span><span><strong>${esc(methodLabel)}</strong></span></div>`,
   );
   if (isCash) {
@@ -150,10 +154,10 @@ export function buildReceiptHTML(model) {
   if (credit) lines.push(...creditBlock(credit));
   lines.push(`<div class="sep"></div>`);
   lines.push(
-    `<div style="text-align:center;font-weight:bold;font-size:13px">${esc(footerNote || "¡GRACIAS POR SU COMPRA!")}</div>`,
+    `<div style="text-align:center;font-weight:bold;font-size:13px">${esc(quoteMode ? "COTIZACIÓN PARA CLIENTE" : footerNote || "¡GRACIAS POR SU COMPRA!")}</div>`,
   );
   lines.push(
-    `<div style="text-align:center;font-size:10px">Conserve este ticket</div>`,
+    `<div style="text-align:center;font-size:10px">${quoteMode ? "No es comprobante de venta" : "Conserve este ticket"}</div>`,
   );
   lines.push(
     `<div style="text-align:center;font-size:9px;margin-top:5px">Vendia</div>`,

@@ -24,13 +24,12 @@ import {
 } from "./ui/table";
 import { Skeleton } from "./ui/skeleton";
 import { EmptyState } from "./ui/empty-state";
+import { HelpTip } from "./ui/help-tip";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from "./ui/tooltip";
 import { usePagination } from "../lib/usePagination";
 import PaginationBar from "./PaginationBar";
-
-import PageHeader from "./PageHeader";
 
 const PAGE_SIZE = 10;
 
@@ -449,44 +448,42 @@ const Suppliers = () => {
   return (
     <TooltipProvider delayDuration={200}>
     <div className="p-1">
-      <PageHeader
-        description="Gestiona tus proveedores y datos de contacto"
-        actions={
-          <Button onClick={openAdd} className="shrink-0">
-            <PlusCircle className="h-4 w-4" />
-            Nuevo Proveedor
-            <KbdGroup className="ml-1">
-              <Kbd className="h-[20px] rounded-[6px] border border-slate-200/60 bg-slate-300/35 px-2 font-sans text-[13px] font-bold leading-none text-slate-50 shadow-[0_1px_0_rgba(0,0,0,0.2)]">
-                Ctrl
-              </Kbd>
-              <Kbd className="h-[20px] rounded-[6px] border border-slate-200/60 bg-slate-300/35 px-2 font-sans text-[13px] font-bold leading-none text-slate-50 shadow-[0_1px_0_rgba(0,0,0,0.2)]">
-                P
-              </Kbd>
-            </KbdGroup>
-          </Button>
-        }
-      />
-
-      <div className="relative mb-5 max-w-sm">
-        <Search
-          size={16}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={searchTerm}
-          onChange={(e) => {
-            setSearchTerm(e.target.value);
-            resetPage();
-          }}
-          placeholder="Buscar proveedores..."
-          className="h-10 pl-9"
-          aria-label="Buscar proveedores"
-        />
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
+      <div className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm ring-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 p-3 sm:px-5 sm:py-4">
+          <div className="relative w-full sm:w-[340px] lg:w-[440px]">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                resetPage();
+              }}
+              placeholder="Buscar proveedores..."
+              className="h-10 rounded-lg pl-10"
+              aria-label="Buscar proveedores"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <HelpTip label="Gestiona tus proveedores y datos de contacto" />
+            <Button onClick={openAdd} className="shrink-0">
+              <PlusCircle className="h-4 w-4" />
+              Nuevo Proveedor
+              <KbdGroup className="ml-1">
+                <Kbd className="h-[20px] rounded-[6px] border border-slate-200/60 bg-slate-300/35 px-2 font-sans text-[13px] font-bold leading-none text-slate-50 shadow-[0_1px_0_rgba(0,0,0,0.2)]">
+                  Ctrl
+                </Kbd>
+                <Kbd className="h-[20px] rounded-[6px] border border-slate-200/60 bg-slate-300/35 px-2 font-sans text-[13px] font-bold leading-none text-slate-50 shadow-[0_1px_0_rgba(0,0,0,0.2)]">
+                  P
+                </Kbd>
+              </KbdGroup>
+            </Button>
+          </div>
+        </div>
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -585,18 +582,20 @@ const Suppliers = () => {
             )}
           </TableBody>
         </Table>
-      </div>
 
-      {!loading && filtered.length > 0 && totalPages > 1 && (
-        <PaginationBar
-          pageStart={pageStart}
-          pageSize={PAGE_SIZE}
-          totalItems={filtered.length}
-          page={currentPage}
-          totalPages={totalPages}
-          setPage={setPage}
-        />
-      )}
+        {!loading && filtered.length > 0 && totalPages > 1 && (
+          <div className="border-t border-border/65 px-4 py-3 sm:px-5 [&>nav]:mt-0">
+            <PaginationBar
+              pageStart={pageStart}
+              pageSize={PAGE_SIZE}
+              totalItems={filtered.length}
+              page={currentPage}
+              totalPages={totalPages}
+              setPage={setPage}
+            />
+          </div>
+        )}
+      </div>
 
       <Sheet open={modalOpen} onOpenChange={setModalOpen}>
         <SheetContent

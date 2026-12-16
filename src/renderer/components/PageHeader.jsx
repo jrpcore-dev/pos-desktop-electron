@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
    que aquí sólo viven la descripción y las acciones de la pantalla,
    con el mismo espaciado, alineación y hairline en todo el sistema.
 ──────────────────────────────────────────────────────────── */
-const PageHeader = ({ description, meta, actions, className }) => {
+const PageHeader = ({ description, meta, actions, className, actionsClassName }) => {
   if (!description && !meta && !actions) return null;
 
   return (
@@ -35,7 +35,7 @@ const PageHeader = ({ description, meta, actions, className }) => {
       )}
 
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+        <div className={cn("flex flex-wrap items-center gap-2 sm:shrink-0", actionsClassName)}>
           {actions}
         </div>
       )}

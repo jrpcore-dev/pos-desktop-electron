@@ -1767,6 +1767,23 @@ body {
   display: none;
 }
 
+.quote-product-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.45) transparent;
+  scrollbar-gutter: stable;
+}
+.quote-product-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.quote-product-scroll::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.45);
+  border: 2px solid hsl(var(--background));
+  border-radius: 9999px;
+}
+.quote-product-scroll::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.75);
+}
+
 /* ─── Toasts (sonner v2): fuente de la UI + renderizado ─── */
 [data-sonner-toaster] {
   font-family:

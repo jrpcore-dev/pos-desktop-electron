@@ -197,17 +197,18 @@ const ServicesScreen = ({ onAddRecharge }) => {
   );
 
   return (
-    <div className="flex flex-col">
+    <div className="p-1">
       <Tabs
         value={tab}
         onValueChange={(next) => {
           setTab(next);
           if (next === "historial") loadHistory();
         }}
+        className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm ring-0"
       >
         {/* Una sola barra: pestañas, estado de Taecel con saldos y acciones.
             El navbar ya dice «Servicios», así que no hace falta descripción. */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/65 p-3 sm:px-5 sm:py-4">
           <TabsList className="w-fit">
             <TabsTrigger value="cobrar" className="gap-1.5 px-3 text-sm">
               <Zap size={14} aria-hidden />
@@ -229,93 +230,95 @@ const ServicesScreen = ({ onAddRecharge }) => {
 
           {/* Saldos de Taecel como dos "bolsas": punto verde si alcanza,
               ámbar si queda poco. Sin conexión, el motivo en su lugar. */}
-          <div role="status" aria-live="polite" className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
-            {provider.state === "live" ? (
-              <>
-                <Balance label="Tiempo aire" cents={provider.airtimeCents} />
-                <Balance label="Servicios" cents={provider.servicesCents} />
-              </>
-            ) : (
-              <span className="inline-flex h-9 min-w-0 items-center gap-2 rounded-[9px] bg-card px-3 text-xs ring-1 ring-border">
-                {provider.state === "loading" ? (
-                  <Loader2 size={13} className="animate-spin text-muted-foreground" aria-hidden />
-                ) : (
-                  <WifiOff size={13} className="text-warning" aria-hidden />
-                )}
-                <span className="truncate text-muted-foreground">
-                  {provider.state === "loading"
-                    ? "Consultando saldo de Taecel…"
-                    : provider.notConfigured
-                      ? "Taecel sin configurar · captura la Key y el NIP en «Proveedor»"
-                      : `Taecel sin conexión${provider.error ? ` · ${provider.error}` : ""}`}
-                </span>
-              </span>
-            )}
-          </div>
-
-          {provider.state === "local" && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => checkProvider(true)}
-              disabled={checking}
-              className="h-9 gap-1.5"
-            >
-              {checking ? (
-                <Loader2 size={14} className="animate-spin" aria-hidden />
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+            <div role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-center gap-2">
+              {provider.state === "live" ? (
+                <>
+                  <Balance label="Tiempo aire" cents={provider.airtimeCents} />
+                  <Balance label="Servicios" cents={provider.servicesCents} />
+                </>
               ) : (
-                <RefreshCw size={14} aria-hidden />
+                <span className="inline-flex h-9 min-w-0 items-center gap-2 rounded-[9px] bg-muted/60 px-3 text-xs ring-1 ring-border/65">
+                  {provider.state === "loading" ? (
+                    <Loader2 size={13} className="animate-spin text-muted-foreground" aria-hidden />
+                  ) : (
+                    <WifiOff size={13} className="text-warning" aria-hidden />
+                  )}
+                  <span className="truncate text-muted-foreground">
+                    {provider.state === "loading"
+                      ? "Consultando saldo de Taecel…"
+                      : provider.notConfigured
+                        ? "Taecel sin configurar · captura la Key y el NIP en «Proveedor»"
+                        : `Taecel sin conexión${provider.error ? ` · ${provider.error}` : ""}`}
+                  </span>
+                </span>
               )}
-              Reintentar
-            </Button>
-          )}
-          <Hint label="Actualizar catálogo de Taecel (1 vez por hora)">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={refreshCatalog}
-            disabled={refreshing || checking}
-            className="size-9"
-            aria-label="Actualizar catálogo"
-          >
-            {refreshing ? (
-              <Loader2 size={15} className="animate-spin" aria-hidden />
-            ) : (
-              <RefreshCw size={15} aria-hidden />
-            )}
-          </Button>
-          </Hint>
-          {isAdmin && (
-            <Hint label="Comisión de la tienda">
+            </div>
+
+            {provider.state === "local" && (
               <Button
                 type="button"
                 variant="outline"
-                size="icon"
-                onClick={() => setFeesOpen(true)}
-                className="size-9"
-                aria-label="Comisión de la tienda"
+                size="sm"
+                onClick={() => checkProvider(true)}
+                disabled={checking}
+                className="h-9 gap-1.5"
               >
-                <BadgePercent size={15} aria-hidden />
+                {checking ? (
+                  <Loader2 size={14} className="animate-spin" aria-hidden />
+                ) : (
+                  <RefreshCw size={14} aria-hidden />
+                )}
+                Reintentar
               </Button>
+            )}
+            <Hint label="Actualizar catálogo de Taecel (1 vez por hora)">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={refreshCatalog}
+              disabled={refreshing || checking}
+              className="size-9"
+              aria-label="Actualizar catálogo"
+            >
+              {refreshing ? (
+                <Loader2 size={15} className="animate-spin" aria-hidden />
+              ) : (
+                <RefreshCw size={15} aria-hidden />
+              )}
+            </Button>
             </Hint>
-          )}
-          <Hint label="Proveedor (Key y NIP de Taecel)">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => setConfigOpen(true)}
-            className="size-9"
-            aria-label="Proveedor"
-          >
-            <Settings2 size={15} aria-hidden />
-          </Button>
-          </Hint>
+            {isAdmin && (
+              <Hint label="Comisión de la tienda">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setFeesOpen(true)}
+                  className="size-9"
+                  aria-label="Comisión de la tienda"
+                >
+                  <BadgePercent size={15} aria-hidden />
+                </Button>
+              </Hint>
+            )}
+            <Hint label="Proveedor (Key y NIP de Taecel)">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => setConfigOpen(true)}
+              className="size-9"
+              aria-label="Proveedor"
+            >
+              <Settings2 size={15} aria-hidden />
+            </Button>
+            </Hint>
+          </div>
         </div>
 
-        <TabsContent value="cobrar" className="mt-3">
+        <TabsContent value="cobrar" className="mt-0 p-3 sm:p-4">
           <ServiceCheckout
             operators={operators}
             transactions={transactions}
@@ -332,7 +335,7 @@ const ServicesScreen = ({ onAddRecharge }) => {
           />
         </TabsContent>
 
-        <TabsContent value="historial" className="mt-3">
+        <TabsContent value="historial" className="mt-0 p-3 sm:p-4">
           <ServiceHistory
             transactions={transactions}
             onRetry={handleRetry}
@@ -367,7 +370,7 @@ const Balance = ({ label, cents = 0 }) => {
     <Hint label={low ? "Saldo bajo en Taecel: recarga la bolsa pronto" : undefined}>
     <span
       tabIndex={low ? 0 : undefined}
-      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] bg-card pl-2.5 pr-3 text-xs ring-1 ring-border"
+      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] bg-muted/60 pl-2.5 pr-3 text-xs ring-1 ring-border/65"
     >
       <span className={cn("size-2 rounded-full", low ? "bg-warning" : "bg-success")} aria-hidden />
       <span className="text-muted-foreground">{label}</span>

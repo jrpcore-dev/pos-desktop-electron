@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, memo } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Pencil, Trash2, User, UserPlus, Lock, Search, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, User, UserPlus, Lock, Search, SearchX, Loader2 } from "lucide-react";
 import { useToast } from "./ToastProvider";
 import { useDbChanges } from "../lib/useDbChanges";
 import {
@@ -29,6 +29,8 @@ import {
   TableRow,
 } from "./ui/table";
 import { Skeleton } from "./ui/skeleton";
+import { EmptyState } from "./ui/empty-state";
+import { HelpTip } from "./ui/help-tip";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import {
   Tooltip,
@@ -37,7 +39,6 @@ import {
   TooltipTrigger,
 } from "./ui/tooltip";
 
-import PageHeader from "./PageHeader";
 import { cn } from "@/lib/utils";
 import { fmtMoney } from "@/utils/format";
 import { Hint } from "./ui/hint";
@@ -211,7 +212,7 @@ const LiveCard = ({ cashier }) => {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-xl bg-card px-3.5 py-3 shadow-sm ring-[1.5px]",
+        "flex items-center gap-3 rounded-xl bg-muted/40 px-3.5 py-3 shadow-sm ring-[1.5px]",
         offline(cashier) ? "ring-warning/40" : "ring-success/30",
       )}
     >
@@ -286,7 +287,6 @@ const Cashiers = () => {
 
   const [statusFilter, setStatusFilter] = useState("all");
   const live = useMemo(() => cashiers.filter(inRegister), [cashiers]);
-  const offCount = live.filter(offline).length;
   const counts = useMemo(
     () => ({
       all: cashiers.length,
@@ -310,16 +310,6 @@ const Cashiers = () => {
     if (statusFilter === "inactive") return !c.is_active;
     return true;
   });
-  const headerSummary = loading
-    ? "Gestiona los usuarios del sistema"
-    : [
-        live.length - offCount ? `${live.length - offCount} en caja ahora` : null,
-        offCount ? `${offCount} sin conexión` : null,
-        `${counts.active} ${counts.active === 1 ? "activo" : "activos"}`,
-        counts.inactive ? `${counts.inactive} ${counts.inactive === 1 ? "inactivo" : "inactivos"}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ");
 
   const handleOpen = (cashier = null) => {
     setEditing(cashier);
@@ -372,58 +362,55 @@ const Cashiers = () => {
   return (
     <TooltipProvider delayDuration={200}>
     <div className="p-1">
-      <PageHeader
-        description={headerSummary}
-        actions={
-          <Button onClick={() => handleOpen()}>
-            <Plus className="h-4 w-4" />
-            Nuevo Cajero
-          </Button>
-        }
-      />
-
-      {!loading && live.length > 0 && (
-        <section aria-label="En caja ahora" className="mb-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
-            En caja ahora
-          </p>
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {live.map((c) => (
-              <LiveCard key={c.id} cashier={c} />
-            ))}
+      <div className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm ring-0">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/65 p-3 sm:px-5 sm:py-4">
+          <div className="relative w-full sm:w-[340px] lg:w-[440px]">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar cajeros por nombre..."
+              className="h-10 rounded-lg pl-10"
+              aria-label="Buscar cajeros por nombre"
+            />
           </div>
-        </section>
-      )}
-
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar cajeros por nombre..."
-            className="h-10 pl-9"
-            aria-label="Buscar cajeros por nombre"
-          />
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <HelpTip label="Gestiona los usuarios del sistema" />
+            <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+              <TabsList aria-label="Filtrar por estado">
+                {filterChips.map((chip) => (
+                  <TabsTrigger key={chip.value} value={chip.value} className="font-semibold">
+                    {chip.label}
+                    <span className="text-xs tabular-nums opacity-70">{counts[chip.value]}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            <Button onClick={() => handleOpen()} className="shrink-0">
+              <Plus className="h-4 w-4" />
+              Nuevo Cajero
+            </Button>
+          </div>
         </div>
-        <Tabs value={statusFilter} onValueChange={setStatusFilter}>
-          <TabsList aria-label="Filtrar por estado">
-            {filterChips.map((chip) => (
-              <TabsTrigger key={chip.value} value={chip.value} className="font-semibold">
-                {chip.label}
-                <span className="text-xs tabular-nums opacity-70">{counts[chip.value]}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
+        {!loading && live.length > 0 && (
+          <section aria-label="En caja ahora" className="border-b border-border/65 p-3 sm:px-5 sm:py-4">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
+              En caja ahora
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {live.map((c) => (
+                <LiveCard key={c.id} cashier={c} />
+              ))}
+            </div>
+          </section>
+        )}
+
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -463,22 +450,39 @@ const Cashiers = () => {
                 </TableRow>
               ))
             ) : filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="h-28 px-4 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                    <User size={32} className="opacity-40" />
-                    <p className="text-sm">
-                      {cashiers.length === 0
-                        ? "No hay cajeros registrados"
-                        : "Ningún cajero coincide con la búsqueda o el filtro"}
-                    </p>
-                    {cashiers.length === 0 && (
-                      <Button size="sm" onClick={() => handleOpen()}>
-                        <Plus className="h-4 w-4" />
-                        Nuevo cajero
-                      </Button>
-                    )}
-                  </div>
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={4} className="p-0">
+                  {cashiers.length === 0 ? (
+                    <EmptyState
+                      icon={<User size={26} aria-hidden="true" />}
+                      title="Aún no tienes cajeros"
+                      description="Agrega cajeros para que puedan iniciar sesión y vender desde el punto de venta."
+                      action={
+                        <Button size="sm" onClick={() => handleOpen()}>
+                          <Plus className="h-4 w-4" />
+                          Nuevo Cajero
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={<SearchX size={26} aria-hidden="true" />}
+                      title="Sin resultados"
+                      description="Ningún cajero coincide con la búsqueda o el filtro seleccionado."
+                      action={
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSearchTerm("");
+                            setStatusFilter("all");
+                          }}
+                        >
+                          Limpiar filtros
+                        </Button>
+                      }
+                    />
+                  )}
                 </TableCell>
               </TableRow>
             ) : (

@@ -222,7 +222,7 @@ const bestGroupPromo = (item, groups) => {
 const allocateBundles = (lines, bundles) => {
   const idx = [];
   lines.forEach((it, i) => {
-    if (it.isManual || typeof it.id !== "number" || lineUnitOf(it) !== "piece") return;
+    if (it.isManual || it.quotePriceLocked || typeof it.id !== "number" || lineUnitOf(it) !== "piece") return;
     const qty = Math.floor(it.quantity || 0);
     if (qty <= 0) return;
     idx.push({ i, id: it.id, left: qty, unit: promoInfo(it, qty).total / qty });
@@ -289,7 +289,7 @@ export const applyPromotions = (cart, engine) => {
   );
   const withGroups = groups.length
     ? clean.map((it) => {
-        if (it.isManual || typeof it.id !== "number") return it;
+        if (it.isManual || it.quotePriceLocked || typeof it.id !== "number") return it;
         const g = bestGroupPromo(it, groups);
         return g ? { ...it, groupPromo: g } : it;
       })

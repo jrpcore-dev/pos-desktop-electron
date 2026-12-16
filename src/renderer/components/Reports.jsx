@@ -1923,14 +1923,6 @@ const Reports = () => {
         <h1 className="sr-only">Reportes</h1>
         {/* ─── CABECERA ─────────────────────────────────────── */}
         <PageHeader
-          description={
-            <>
-              Rendimiento del período{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                {startDate} → {endDate}
-              </span>
-            </>
-          }
           actions={
             <>
               {freshData && <FreshDataChip onClick={refreshNow} />}
@@ -2004,6 +1996,12 @@ const Reports = () => {
         {/* ─── RESUMEN EN LENGUAJE CLARO ─────────────────────── */}
         <h2 className="sr-only">Resumen del período</h2>
         <section className="mb-4 rounded-lg border border-border bg-muted/40 px-4 py-3">
+          <p className="mb-1 text-xs font-medium text-muted-foreground">
+            Rendimiento del período{" "}
+            <span className="font-semibold tabular-nums text-foreground">
+              {startDate} → {endDate}
+            </span>
+          </p>
           <p className="text-sm leading-relaxed text-foreground">
             En este período vendiste{" "}
             <span className="font-semibold tabular-nums">{fmtMoney(summary.salesTotal)}</span> en{" "}

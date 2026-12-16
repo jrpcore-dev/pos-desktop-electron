@@ -460,7 +460,7 @@ const ServiceCheckout = ({
       )}
     >
       <section
-        className={cn("flex min-h-0 flex-col rounded-xl border border-border bg-card p-3", PANEL_H)}
+        className={cn("flex min-h-0 flex-col rounded-xl border border-border/65 bg-muted/20 p-3", PANEL_H)}
       >
         <ServiceCatalog
           families={families}
@@ -486,7 +486,7 @@ const ServiceCheckout = ({
             PANEL_H,
           )}
         >
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/65 bg-card shadow-sm">
             {/* Compañía elegida */}
             <div className="vt-sheet-band relative shrink-0 overflow-hidden px-3.5 pb-3 pt-3.5">
               <VendiaBolt className="vt-sheet-bolt" />

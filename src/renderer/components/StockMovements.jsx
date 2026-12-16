@@ -10,14 +10,13 @@ import { useDbChanges } from "../lib/useDbChanges";
 import { useRowsEntering } from "../lib/useRowsEntering";
 import {
   Search, TrendingUp, TrendingDown, ArrowLeftRight, ArrowDownUp, CalendarDays,
-  Store, Undo2, Search as SearchIcon,
+  Store, Undo2,
 } from "lucide-react";
 import { useCashier } from "../contexts/CashierContext";
-import { formatMXDate, formatMXTime, mxToday, mxWeekRange } from "../utils/dateUtils";
+import { formatMXDate, formatMXTime, mxToday } from "../utils/dateUtils";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty, fmtStockQty } from "@/utils/format";
 import { Input } from "./ui/input";
-import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import {
@@ -28,13 +27,12 @@ import {
 } from "./ui/table";
 import { Skeleton } from "./ui/skeleton";
 import { StatCard } from "./ui/stat-card";
-import { CardSkeleton } from "./Skeletons";
+import { EmptyState } from "./ui/empty-state";
+import { HelpTip } from "./ui/help-tip";
 import { usePagination } from "../lib/usePagination";
 import PaginationBar from "./PaginationBar";
 import { DateRangePicker } from "./ui/date-range-picker";
 import ProductKardexDialog from "./ProductKardexDialog";
-
-import PageHeader from "./PageHeader";
 
 const PAGE_SIZE = 25;
 
@@ -150,21 +148,9 @@ const StockMovements = () => {
     resetPage();
   };
 
-  const setQuickToday = () => {
-    const today = mxToday();
-    setDateRange({ from: today, to: today });
-    resetPage();
-  };
-
-  const setQuickWeek = () => {
-    const { start, end } = mxWeekRange();
-    setDateRange({ from: start, to: end });
-    resetPage();
-  };
-
   useEffect(() => {
     load();
-  }, [type, dateRange]);
+  }, [type, dateRange, debouncedSearch]);
 
   const totalIn = movements.filter((m) => m.type === "in").reduce((s, m) => s + m.quantity, 0);
   const totalOut = movements.filter((m) => m.type === "out").reduce((s, m) => s + m.quantity, 0);
@@ -211,82 +197,35 @@ const StockMovements = () => {
 
   return (
     <div className="p-1">
-      <PageHeader
-        description="Entradas, salidas, ajustes y devoluciones de inventario"
-        actions={
-          <Button variant="outline" onClick={() => setKardexOpen(true)}>
-            <ArrowDownUp className="h-4 w-4" />
-            Cuadre por producto
-          </Button>
-        }
-      />
-
-      {loading ? (
-        <CardSkeleton count={4} />
-      ) : (
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
-          <StatCard
-            prominent
-            size="sm"
-            icon={<TrendingUp />}
-            tone="success"
-            label="Unidades entradas"
-            value={fmtQty(totalIn)}
-          />
-          <StatCard
-            prominent
-            size="sm"
-            icon={<TrendingDown />}
-            tone="destructive"
-            label="Unidades salidas"
-            value={fmtQty(totalOut)}
-          />
-          <StatCard
-            prominent
-            size="sm"
-            icon={<Undo2 />}
-            tone="info"
-            label="Devoluciones"
-            value={fmtQty(totalDev)}
-          />
-          <StatCard
-            prominent
-            size="sm"
-            icon={<Store />}
-            tone="primary"
-            label="Total comprado"
-            value={fmtMoney(totalComprado)}
-          />
-        </div>
-      )}
-
-      <div className="mb-5 rounded-xl border border-border bg-card p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="mv-search">Buscar producto</Label>
-            <div className="relative">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="mv-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") load(e.target.value);
-                }}
-                placeholder="Nombre o código"
-                className="pl-9"
-              />
-            </div>
+      <div className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm ring-0">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/65 p-3 sm:px-5 sm:py-4">
+          <div className="relative w-full sm:w-[300px] lg:w-[380px]">
+            <Search
+              size={15}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="mv-search"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") load(e.target.value);
+              }}
+              placeholder="Buscar producto por nombre o código"
+              className="h-9 rounded-lg pl-9"
+              aria-label="Buscar producto por nombre o código"
+            />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="mv-type">Tipo</Label>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <HelpTip label="Entradas, salidas, ajustes y devoluciones de inventario" />
             <Select value={type} onValueChange={setType}>
-              <SelectTrigger id="mv-type">
+              <SelectTrigger
+                id="mv-type"
+                className="h-9 w-[150px] rounded-lg"
+                aria-label="Tipo de movimiento"
+              >
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
               <SelectContent>
@@ -297,51 +236,96 @@ const StockMovements = () => {
                 <SelectItem value="adjust">Ajuste</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
-            <Label>Rango de fechas</Label>
             <DateRangePicker
               value={dateRange}
               onApply={handleDateApply}
               placeholder="Rango de fechas"
-              className="sm:w-full lg:w-full"
+              align="end"
+              className="h-9 w-full rounded-lg sm:w-[210px]"
             />
+            <Button
+              variant="outline"
+              onClick={() => setKardexOpen(true)}
+              className="shrink-0"
+            >
+              <ArrowDownUp className="h-4 w-4" />
+              Cuadre por producto
+            </Button>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button onClick={() => load()}>
-            <SearchIcon className="h-4 w-4" />
-            Filtrar
-          </Button>
-          <Button variant="outline" onClick={setQuickToday}>
-            <CalendarDays className="h-4 w-4" />
-            Hoy
-          </Button>
-          <Button variant="outline" onClick={setQuickWeek}>
-            Semana
-          </Button>
-        </div>
-      </div>
 
-      {kardexOpen && (
-        <ProductKardexDialog
-          open={kardexOpen}
-          onOpenChange={setKardexOpen}
-          periodsRef={kardexPeriods}
-        />
-      )}
-
-      {viewMode === "timeline" ? (
-        <div className="space-y-5">
+        <div className="grid grid-cols-1 gap-3 border-b border-border/65 p-3 sm:grid-cols-2 sm:p-4 md:grid-cols-4">
           {loading ? (
-            <CardSkeleton count={3} />
-          ) : movements.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card py-12 text-muted-foreground">
-              <ArrowLeftRight size={32} className="opacity-40" />
-              <p className="text-sm">No hay movimientos registrados</p>
-            </div>
+            Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[74px] w-full rounded-xl" />
+            ))
           ) : (
-            groupedByDay.map(({ day, items }) => (
+            <>
+              <StatCard
+                prominent
+                size="sm"
+                icon={<TrendingUp />}
+                tone="success"
+                label="Unidades entradas"
+                value={fmtQty(totalIn)}
+                className="border-border/65 bg-muted/80"
+              />
+              <StatCard
+                prominent
+                size="sm"
+                icon={<TrendingDown />}
+                tone="destructive"
+                label="Unidades salidas"
+                value={fmtQty(totalOut)}
+                className="border-border/65 bg-muted/80"
+              />
+              <StatCard
+                prominent
+                size="sm"
+                icon={<Undo2 />}
+                tone="info"
+                label="Devoluciones"
+                value={fmtQty(totalDev)}
+                className="border-border/65 bg-muted/80"
+              />
+              <StatCard
+                prominent
+                size="sm"
+                icon={<Store />}
+                tone="primary"
+                label="Total comprado"
+                value={fmtMoney(totalComprado)}
+                className="border-border/65 bg-muted/80"
+              />
+            </>
+          )}
+        </div>
+
+        {kardexOpen && (
+          <ProductKardexDialog
+            open={kardexOpen}
+            onOpenChange={setKardexOpen}
+            periodsRef={kardexPeriods}
+          />
+        )}
+
+        {viewMode === "timeline" ? (
+          loading ? (
+            <div className="space-y-3 p-4 sm:p-5">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-20 w-full rounded-xl" />
+              ))}
+            </div>
+          ) : movements.length === 0 ? (
+            <EmptyState
+              className="py-12"
+              icon={<ArrowLeftRight size={26} aria-hidden="true" />}
+              title="Sin movimientos registrados"
+              description="No hay entradas, salidas, ajustes ni devoluciones para los filtros seleccionados."
+            />
+          ) : (
+            <div className="space-y-5 p-4 sm:p-5">
+              {groupedByDay.map(({ day, items }) => (
               <div key={day}>
                 <div className="mb-2 flex items-center gap-2">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -454,11 +438,10 @@ const StockMovements = () => {
                   })}
                 </ol>
               </div>
-            ))
-          )}
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
+            ))}
+            </div>
+          )
+        ) : (
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -526,15 +509,16 @@ const StockMovements = () => {
                 </TableRow>
               ))
             ) : movements.length === 0 ? (
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={isAdmin ? 8 : 7}
-                  className="h-28 px-4 text-center"
+                  className="p-0"
                 >
-                  <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                    <ArrowLeftRight size={32} className="opacity-40" />
-                    <p className="text-sm">No hay movimientos registrados</p>
-                  </div>
+                  <EmptyState
+                    icon={<ArrowLeftRight size={26} aria-hidden="true" />}
+                    title="Sin movimientos registrados"
+                    description="No hay entradas, salidas, ajustes ni devoluciones para los filtros seleccionados."
+                  />
                 </TableCell>
               </TableRow>
             ) : (
@@ -605,19 +589,21 @@ const StockMovements = () => {
             )}
           </TableBody>
         </Table>
-        </div>
-      )}
+        )}
 
-      {!loading && movements.length > 0 && totalPages > 1 && (
-        <PaginationBar
-          pageStart={pageStart}
-          pageSize={PAGE_SIZE}
-          totalItems={movements.length}
-          page={currentPage}
-          totalPages={totalPages}
-          setPage={setPage}
-        />
-      )}
+        {!loading && movements.length > 0 && totalPages > 1 && (
+          <div className="border-t border-border/65 px-4 py-3 sm:px-5 [&>nav]:mt-0">
+            <PaginationBar
+              pageStart={pageStart}
+              pageSize={PAGE_SIZE}
+              totalItems={movements.length}
+              page={currentPage}
+              totalPages={totalPages}
+              setPage={setPage}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 };

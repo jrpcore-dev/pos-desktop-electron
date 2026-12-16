@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import {
-  ArrowLeft,
   Blocks,
   ShoppingCart,
   Check,
@@ -60,7 +59,6 @@ import { useToast } from "@/components/ToastProvider";
 import { useDbChanges } from "../lib/useDbChanges";
 import { cn } from "@/lib/utils";
 
-import PageHeader from "./PageHeader";
 import { fmtNumber } from "../utils/format";
 import { buildReceiptHTML } from "../utils/receiptTemplate";
 import { resizeImage } from "../utils/logo";
@@ -184,11 +182,11 @@ function CartSidePreview({ side }) {
   return (
     <div
       aria-hidden
-      className="relative h-28 w-full overflow-hidden rounded-lg border border-border bg-muted/50 p-2"
+      className="relative h-28 w-full max-w-2xl overflow-hidden rounded-lg border border-border bg-muted/50 p-2"
     >
       {/* Búsqueda / productos */}
       <div
-        className="absolute inset-y-2 flex w-[calc(62%-0.75rem)] flex-col gap-1.5 rounded-md border border-border bg-card p-2 transition-all duration-500 ease-out"
+        className="absolute inset-y-2 flex w-[calc(62%-0.75rem)] flex-col gap-1.5 rounded-md border border-border bg-card p-2 transition-[left] duration-300 ease-out"
         style={{ left: left ? "calc(38% + 0.25rem)" : "0.5rem" }}
       >
         <div className="h-3 w-full rounded bg-muted" />
@@ -200,7 +198,7 @@ function CartSidePreview({ side }) {
       </div>
       {/* Carrito */}
       <div
-        className="absolute inset-y-2 flex w-[38%] flex-col gap-1 rounded-md border border-primary/40 bg-primary/10 p-2 transition-all duration-500 ease-out"
+        className="absolute inset-y-2 flex w-[38%] flex-col gap-1 rounded-md border border-primary/40 bg-primary/10 p-2 transition-[left] duration-300 ease-out"
         style={{ left: left ? "0.5rem" : "calc(62% - 0.25rem)" }}
       >
         <div className="flex items-center gap-1 text-[10px] font-semibold text-primary">
@@ -216,15 +214,31 @@ function CartSidePreview({ side }) {
   );
 }
 
-function FieldRow({ label, description, children, wide, disabled }) {
+function FieldRow({
+  label,
+  description,
+  children,
+  wide,
+  disabled,
+  className,
+  controlClassName,
+  labelClassName,
+  balanced,
+}) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8",
+        balanced
+          ? "grid grid-cols-1 gap-4 py-5 sm:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.2fr)] sm:items-center sm:gap-8"
+          : "flex flex-col gap-3 py-5",
+          balanced
+          ? "sm:items-stretch"
+          : !balanced && "sm:flex-row sm:items-center sm:justify-between sm:gap-8",
         disabled && "opacity-40",
+        className,
       )}
     >
-      <div className="min-w-0 sm:w-64 sm:shrink-0">
+      <div className={cn("min-w-0", wide ? "w-full" : !balanced && "sm:w-64 sm:shrink-0", labelClassName)}>
         <p className="text-sm font-medium text-foreground">{label}</p>
         {description && (
           <p className="mt-1 text-sm leading-snug text-muted-foreground">
@@ -234,8 +248,9 @@ function FieldRow({ label, description, children, wide, disabled }) {
       </div>
       <div
         className={cn(
-          "w-full shrink-0",
-          wide ? "sm:w-96" : "sm:w-72",
+          "w-full min-w-0",
+          !wide && !balanced && "shrink-0 sm:w-72",
+          controlClassName,
           disabled && "pointer-events-none",
         )}
       >
@@ -311,17 +326,17 @@ function PrinterOption({
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        "group flex w-full cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors duration-150",
+        "group flex min-h-[5.25rem] w-full items-start self-start cursor-pointer gap-3 rounded-xl border p-4 text-left transition-colors duration-150",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         selected
-          ? "border-chart-2 bg-primary/10 ring-2 ring-inset ring-chart-2/40"
+          ? "border-primary bg-primary/[0.07] shadow-[inset_3px_0_0_hsl(var(--primary)),0_4px_14px_-8px_hsl(var(--primary)/0.45)] ring-1 ring-inset ring-primary/25"
           : "border-border bg-card hover:border-primary/40 hover:bg-primary/[0.04]",
       )}
     >
       <span
         aria-hidden
         className={cn(
-          "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150",
+          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150",
           selected
             ? "border-primary"
             : "border-muted-foreground/40 group-hover:border-primary/50",
@@ -329,14 +344,14 @@ function PrinterOption({
       >
         <span
           className={cn(
-            "h-2 w-2 rounded-full transition-colors duration-150",
+            "h-2.5 w-2.5 rounded-full transition-colors duration-150",
             selected ? "bg-primary" : "bg-transparent",
           )}
         />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-sm font-semibold text-foreground">
+          <span className="min-w-0 whitespace-normal break-words text-sm font-semibold leading-snug text-foreground">
             {title}
           </span>
           {isActive && (
@@ -354,9 +369,9 @@ function PrinterOption({
             </Badge>
           )}
         </span>
-        <span className="mt-1 flex items-center gap-2">
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
           {description && description !== title && (
-            <span className="min-w-0 truncate text-xs text-muted-foreground">
+            <span className="min-w-0 whitespace-normal break-words text-xs leading-snug text-muted-foreground">
               {description}
             </span>
           )}
@@ -410,7 +425,6 @@ function ToggleBlock({
 }
 
 function ConfigurationScreen() {
-  const navigate = useNavigate();
   const location = useLocation();
   const notify = useToast();
   const fileInputRef = useRef(null);
@@ -1466,12 +1480,12 @@ function ConfigurationScreen() {
     <>
       <section className="divide-y divide-border/40">
         <FieldRow
-          wide
+          balanced
           label="Posición del carrito"
           description="De qué lado de la terminal aparece el carrito. Se guarda en esta caja; cada caja puede tener el suyo."
         >
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/40 p-1">
+          <div className="ml-auto flex w-full max-w-2xl flex-col gap-3">
+            <div className="mx-auto grid w-full max-w-sm grid-cols-2 items-center gap-1 rounded-lg border border-border bg-[#d1dde9] p-1 text-foreground/70 dark:bg-sidebar">
               {[
                 { value: "left", label: "Izquierda" },
                 { value: "right", label: "Derecha" },
@@ -1485,17 +1499,19 @@ function ConfigurationScreen() {
                     notify(`Carrito a la ${o.label.toLowerCase()} en esta caja.`, "success");
                   }}
                   className={cn(
-                    "h-8 cursor-pointer rounded-md text-sm font-medium transition-colors",
+                    "h-9 cursor-pointer rounded-md px-3 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                     cartSide === o.value
-                      ? "bg-card text-foreground shadow-xs ring-1 ring-border"
-                      : "text-muted-foreground hover:text-foreground",
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
                   )}
                 >
                   {o.label}
                 </button>
               ))}
             </div>
-            <CartSidePreview side={cartSide} />
+            <div className="w-full min-w-0">
+              <CartSidePreview side={cartSide} />
+            </div>
           </div>
         </FieldRow>
         <FieldRow
@@ -1911,6 +1927,7 @@ function ConfigurationScreen() {
         />
         {scaleEnabled && (
           <FieldRow
+            className="rounded-xl border border-border/70 bg-card px-5 py-5"
             label="Conexión"
             description={
               savedPort
@@ -1949,11 +1966,12 @@ function ConfigurationScreen() {
       : null;
     return (
       <>
-        <section className="divide-y divide-border/40">
+        <section className="space-y-4">
           <FieldRow
             wide
             label="Impresora de tickets"
             description="Selecciona la impresora del spooler de Windows. Si la configurada no está disponible en el equipo, se usa la predeterminada del sistema."
+            className="rounded-xl border border-border/70 bg-card p-5"
           >
             {loadingPrinters ? (
               <div className="flex h-9 items-center gap-2 text-sm text-muted-foreground">
@@ -1974,7 +1992,7 @@ function ConfigurationScreen() {
               <div
                 role="radiogroup"
                 aria-label="Impresora de tickets"
-                className="flex w-full flex-col gap-2"
+                className="grid w-full grid-cols-1 items-start gap-3 md:grid-cols-2 2xl:grid-cols-3"
               >
                 <PrinterOption
                   selected={printerName === ""}
@@ -2017,11 +2035,13 @@ function ConfigurationScreen() {
           <FieldRow
             label="Ancho de papel"
             description="Ancho del rollo térmico que usa el sistema para imprimir."
+            className="rounded-xl border border-border/70 bg-card px-5 py-4"
+            controlClassName="sm:w-[20rem]"
           >
             <div
               role="group"
               aria-label="Ancho de papel"
-              className="flex w-full gap-1 rounded-lg border border-border bg-background p-1"
+              className="grid w-full grid-cols-3 items-center gap-1 rounded-lg border border-border bg-[#d1dde9] p-1 text-foreground/70 dark:bg-sidebar"
             >
               {PAPER_WIDTH_OPTIONS.map((w) => (
                 <button
@@ -2030,11 +2050,11 @@ function ConfigurationScreen() {
                   aria-pressed={paperWidth === String(w)}
                   onClick={() => setPaperWidth(String(w))}
                   className={cn(
-                    "h-9 flex-1 cursor-pointer rounded-md border text-sm font-bold tabular-nums transition-colors duration-150",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                    "h-8 min-w-0 cursor-pointer rounded-md px-2 text-sm font-medium tabular-nums ring-offset-background transition-all",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                     paperWidth === String(w)
-                      ? "border-chart-2 bg-primary/10 text-primary shadow-sm ring-2 ring-inset ring-chart-2/40"
-                      : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
                   )}
                 >
                   {w} mm
@@ -2045,12 +2065,14 @@ function ConfigurationScreen() {
           <FieldRow
             label="Modo de impresión"
             description="ESC/POS directo manda el ticket como imagen sin pasar por el driver (recomendado para térmicas: funciona con cualquier driver). Driver de Windows es para impresoras láser o de inyección."
+            className="rounded-xl border border-border/70 bg-card px-5 py-4"
+            controlClassName="sm:w-[20rem]"
           >
             <div className="flex w-full flex-col gap-2">
               <div
                 role="group"
                 aria-label="Modo de impresión"
-                className="flex w-full gap-1 rounded-lg border border-border bg-background p-1"
+                className="grid w-full grid-cols-3 items-center gap-1 rounded-lg border border-border bg-[#d1dde9] p-1 text-foreground/70 dark:bg-sidebar"
               >
                 {PRINT_MODE_OPTIONS.map((o) => (
                   <button
@@ -2059,11 +2081,11 @@ function ConfigurationScreen() {
                     aria-pressed={printMode === o.value}
                     onClick={() => setPrintMode(o.value)}
                     className={cn(
-                      "h-9 flex-1 cursor-pointer rounded-md border px-2 text-sm font-bold transition-colors duration-150",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      "h-8 min-w-0 cursor-pointer whitespace-normal rounded-md px-1.5 text-xs font-medium leading-snug ring-offset-background transition-all",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                       printMode === o.value
-                        ? "border-chart-2 bg-primary/10 text-primary shadow-sm ring-2 ring-inset ring-chart-2/40"
-                        : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+                        ? "bg-card text-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
                     )}
                   >
                     {o.label}
@@ -2081,8 +2103,10 @@ function ConfigurationScreen() {
           <FieldRow
             label="Acciones"
             description="Guarda la selección o imprime un ticket de prueba con los ajustes actuales."
+            className="rounded-xl border border-border/70 bg-card px-5 py-4"
+            balanced
           >
-            <div className="flex w-full flex-col items-end gap-2">
+            <div className="flex w-full flex-col items-stretch gap-3">
               {hasUnsavedChanges && (
                 <span className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
                   <span
@@ -2093,9 +2117,10 @@ function ConfigurationScreen() {
                   que guardes.
                 </span>
               )}
-              <div className="flex w-full flex-wrap items-center justify-end gap-2">
+              <div className="flex w-full flex-nowrap items-center justify-end gap-3">
                 <Button
                   variant="outline"
+                  className="min-w-0 flex-1 whitespace-nowrap px-2"
                   onClick={reloadPrinters}
                   disabled={loadingPrinters}
                 >
@@ -2107,7 +2132,7 @@ function ConfigurationScreen() {
                   Recargar
                 </Button>
                 <Hint label="Envía este ticket real a la impresora seleccionada con el ancho y el modo de impresión elegidos.">
-                  <Button variant="outline" onClick={handleTestPrint} disabled={testingPrint}>
+                  <Button variant="outline" className="min-w-0 flex-1 whitespace-nowrap px-2" onClick={handleTestPrint} disabled={testingPrint}>
                     {testingPrint ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
@@ -2251,21 +2276,13 @@ function ConfigurationScreen() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      <PageHeader
-        className="xl:mb-6"
-        description="Ajusta la tienda, el ticket, la impresión y los dispositivos"
-        actions={
-          <Button variant="outline" onClick={() => navigate("/")}>
-            <ArrowLeft className="h-4 w-4" />
-            Volver a Ventas
-          </Button>
-        }
-      />
-
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
-        <aside className="w-full shrink-0 lg:sticky lg:top-20 lg:w-80">
-          <nav className="flex flex-col gap-3 rounded-xl border border-border bg-card p-2.5">
+    <div className="w-full p-1">
+      <div className="flex flex-col overflow-clip rounded-2xl border border-border/65 bg-card shadow-sm ring-0 lg:flex-row lg:items-stretch">
+        <aside className="w-full shrink-0 border-b border-border/65 lg:w-72 lg:border-b-0 lg:border-r">
+          <nav aria-label="Secciones de configuración" className="flex flex-col gap-3 p-2.5 lg:sticky lg:top-20">
+            <p className="px-3 pb-1 pt-1.5 text-xs leading-relaxed text-muted-foreground">
+              Ajusta la tienda, el ticket, la impresión y los dispositivos
+            </p>
             {TAB_GROUPS.map((group) => (
               <div key={group}>
                 <p className="px-3 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">{group}</p>
@@ -2313,8 +2330,7 @@ function ConfigurationScreen() {
         </aside>
 
         <div className="min-w-0 flex-1">
-          <Card className="overflow-hidden rounded-xl border border-border/60 shadow-sm">
-            <div className="flex items-start gap-3 border-b border-border/40 px-6 py-5 lg:px-8">
+          <div className="flex items-start gap-3 border-b border-border/65 px-6 py-5 lg:px-8">
               <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <MetaIcon className="h-5 w-5" />
               </span>
@@ -2359,7 +2375,6 @@ function ConfigurationScreen() {
               {activeTab === "printer" && renderPrinterTab()}
               {activeTab === "scale" && renderScaleTab()}
             </div>
-          </Card>
 
           {activeDirty && (
             <div className="sticky bottom-4 z-20 mt-4 flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-card px-4 py-3 shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-200">

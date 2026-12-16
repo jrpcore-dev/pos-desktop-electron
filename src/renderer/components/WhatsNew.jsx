@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Copy, History, RotateCw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { author, productName } from "../../../package.json";
 import vendiaIcon from "@/assets/icon-vendia.svg";
 import { useToast } from "./ToastProvider";
-import { cn } from "@/lib/utils";
-import { NoticeCard, noticeCardStyles } from "./SyncCenter";
+import { NoticeCard } from "./SyncCenter";
 import {
   currentRelease,
   hasUnseenRelease,
@@ -83,31 +81,31 @@ export function AboutVendia({ isBoxDevice }) {
   };
 
   return (
-    <div className="space-y-6">
-      <section aria-label="Información de la aplicación" className={noticeCardStyles.surface}>
-        <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+    <div className="space-y-8">
+      <section aria-label="Información de la aplicación" className="overflow-hidden rounded-2xl border border-border bg-card shadow-md">
+        <div className="flex flex-wrap items-center gap-5 bg-gradient-to-br from-[hsl(var(--hero-gradient-from))] to-[hsl(var(--hero-gradient-to))] px-6 py-7 text-primary-foreground sm:px-8">
           <img src={vendiaIcon} alt="" className="size-16 shrink-0 sm:size-20" />
           <div className="min-w-0 flex-1">
             <h3 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{productName}</h3>
-            <p className="mt-1 text-[13px] leading-snug text-muted-foreground">Punto de venta e inventario</p>
+            <p className="mt-1 text-sm text-primary-foreground/75">Punto de venta e inventario</p>
           </div>
-          <Badge variant="soft-primary">Versión {installedVersion}</Badge>
+          <span className="rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1.5 text-xs font-semibold">
+            Versión {installedVersion}
+          </span>
         </div>
-        <dl className="grid gap-x-6 gap-y-4 border-t border-border p-4 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-muted-foreground">Tipo de equipo</dt>
-            <dd className="mt-1 font-medium">{deviceType || "Consultando…"}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Desarrollado por</dt>
-            <dd className="mt-1 font-medium">{author.name}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Correo de soporte</dt>
-            <dd className="mt-1 break-words font-medium">{author.email}</dd>
-          </div>
+        <dl className="grid divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {[
+            ["Tipo de equipo", deviceType || "Consultando…"],
+            ["Desarrollado por", author.name],
+            ["Correo de soporte", author.email],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0 px-5 py-4.5">
+              <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+              <dd className="mt-1 break-words text-sm text-foreground">{value}</dd>
+            </div>
+          ))}
         </dl>
-        <div className="px-4 pb-4">
+        <div className="flex justify-end border-t border-border px-5 py-3.5">
           <Button variant="outline" size="sm" onClick={copySupportInfo}>
             <Copy size={14} aria-hidden />
             Copiar datos de la instalación
@@ -116,21 +114,15 @@ export function AboutVendia({ isBoxDevice }) {
       </section>
 
       {installedReleaseHistory.length > 0 && (
-        <section aria-labelledby="vendia-release-history" className="space-y-3">
-          <h3 id="vendia-release-history" className="flex items-center gap-2 text-sm font-semibold">
-            <History size={16} aria-hidden className="text-muted-foreground" />
-            Historial de versiones
-          </h3>
+        <section aria-labelledby="vendia-release-history" className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="border-b border-border px-5 py-4">
+            <h3 id="vendia-release-history" className="text-base font-semibold text-foreground">Historial de versiones</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Las dos actualizaciones más recientes de Vendia.</p>
+          </div>
           {installedReleaseHistory.map((release) => (
-            <section key={release.version} className={noticeCardStyles.surface}>
-              <div className="flex items-center gap-3 border-b border-border p-4">
-                <span className={cn(noticeCardStyles.icon, noticeCardStyles.brandTile)}>
-                  <RotateCw size={20} strokeWidth={2.3} aria-hidden />
-                </span>
-                <div>
-                  <p className={cn(noticeCardStyles.eyebrow, noticeCardStyles.brandEyebrow)}>Actualización</p>
-                  <h4 className={noticeCardStyles.title}>Vendia {release.version}</h4>
-                </div>
+            <section key={release.version} className="grid gap-0 border-b border-border last:border-b-0 sm:grid-cols-[10rem_minmax(0,1fr)]">
+              <div className="flex items-center border-b border-border bg-gradient-to-br from-[hsl(var(--hero-gradient-from)/0.10)] to-[hsl(var(--hero-gradient-to)/0.05)] px-5 py-3 sm:border-b-0 sm:border-r">
+                <h4 className="text-sm font-semibold text-foreground">Vendia {release.version}</h4>
               </div>
               <ReleaseChanges changes={release.changes} />
             </section>

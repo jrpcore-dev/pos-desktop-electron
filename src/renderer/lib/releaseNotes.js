@@ -94,7 +94,8 @@ let seenRevisionThisSession;
 
 export const installedReleaseHistory = releaseNotes
   .filter(({ version }) => versionOrder.compare(version, installedVersion) <= 0)
-  .sort((a, b) => versionOrder.compare(b.version, a.version));
+  .sort((a, b) => versionOrder.compare(b.version, a.version))
+  .slice(0, 2);
 
 function getSeenVersion() {
   if (seenThisSession) return seenThisSession;

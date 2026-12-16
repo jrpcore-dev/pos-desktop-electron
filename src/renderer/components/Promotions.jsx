@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 import { EmptyState } from "./ui/empty-state";
+import { HelpTip } from "./ui/help-tip";
 import { Input } from "./ui/input";
 import { Kbd } from "./ui/kbd";
 import { Label } from "./ui/label";
@@ -106,43 +107,54 @@ const productPromoLabels = (p) => {
   return out;
 };
 
+const STATUS_STYLE = {
+  active: "border-success/35 bg-success/15 text-success",
+  scheduled: "border-warning/35 bg-warning/15 text-warning",
+  expired: "border-border bg-muted text-muted-foreground",
+  paused: "border-border bg-muted text-muted-foreground",
+};
+
 const StatusBadge = ({ status }) => (
-  <Badge variant={STATUS[status].variant}>{STATUS[status].label}</Badge>
+  <Badge className={cn("gap-1.5 px-2 py-0.5 text-xs font-semibold", STATUS_STYLE[status])}>
+    <span aria-hidden className="size-1.5 rounded-full bg-current" />
+    {STATUS[status].label}
+  </Badge>
 );
 
 // Fila de una promo en las listas (producto, grupo o paquete).
 const PromoRow = ({ icon: Icon, tone, title, subtitle, chips, status, actions }) => (
-  <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_8px_18px_-14px_rgba(15,23,42,0.35)] sm:flex-row sm:items-center">
+  <div className="group flex min-h-[4.75rem] flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm transition-[border-color,box-shadow,background-color] hover:border-primary/30 hover:bg-muted/15 hover:shadow-md sm:flex-row sm:items-center sm:gap-4">
     <span
       className={cn(
-        "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-        tone,
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/65 text-foreground/75 transition-colors group-hover:border-primary/20 group-hover:bg-primary/10 group-hover:text-primary",
       )}
     >
-      <Icon className="h-5 w-5" />
+      <Icon className="h-[18px] w-[18px]" />
     </span>
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+        <p className="truncate text-sm font-semibold leading-5 text-foreground">{title}</p>
         {status && <StatusBadge status={status} />}
       </div>
-      {subtitle && (
-        <p className="mt-0.5 text-[0.8rem] text-muted-foreground">{subtitle}</p>
-      )}
-      {chips?.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1">
+      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        {subtitle && (
+          <p className="text-xs leading-4 text-muted-foreground">{subtitle}</p>
+        )}
+        {chips?.length > 0 && (
+        <div className="flex flex-wrap gap-1">
           {chips.map((c) => (
             <span
               key={c}
-              className="rounded-md bg-primary/10 px-2 py-0.5 text-[0.72rem] font-semibold text-primary"
+              className="rounded-md border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold leading-4 text-primary"
             >
               {c}
             </span>
           ))}
         </div>
-      )}
+        )}
+      </div>
     </div>
-    {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+    {actions && <div className="flex shrink-0 items-center gap-1 sm:pl-3 sm:border-l sm:border-border/60">{actions}</div>}
   </div>
 );
 
@@ -806,25 +818,29 @@ const Promotions = () => {
   }
 
   return (
-    <div className="p-4 sm:p-6">
-      <PageHeader
-        description="Promos que abarcan varios productos, y el tablero de todas las que tienes corriendo."
-        actions={
-          tab === "groups" ? (
-            <Button onClick={() => setGroupDialog({ open: true, item: null })}>
-              <Plus className="h-4 w-4" />
-              Nueva promo por grupo
-            </Button>
-          ) : tab === "bundles" ? (
-            <Button onClick={() => setBundleDialog({ open: true, item: null })}>
-              <Plus className="h-4 w-4" />
-              Nuevo paquete
-            </Button>
-          ) : null
-        }
-      />
-
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="p-1">
+      <div className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm">
+      <Tabs value={tab} onValueChange={setTab}>
+        <div className="flex flex-wrap items-center justify-end gap-2 p-3 sm:px-5 sm:py-3">
+            <HelpTip label="Promos que abarcan varios productos, y el tablero de todas las que tienes corriendo." />
+            <TabsList className="max-w-full">
+              <TabsTrigger value="products">De productos</TabsTrigger>
+              <TabsTrigger value="groups">Por categoría o marca</TabsTrigger>
+              <TabsTrigger value="bundles">Paquetes</TabsTrigger>
+            </TabsList>
+            {tab === "groups" ? (
+              <Button className="px-4" onClick={() => setGroupDialog({ open: true, item: null })}>
+                <Plus className="h-4 w-4" />
+                Nueva promo
+              </Button>
+            ) : tab === "bundles" ? (
+              <Button className="px-4" onClick={() => setBundleDialog({ open: true, item: null })}>
+                <Plus className="h-4 w-4" />
+                Nueva promo
+              </Button>
+            ) : null}
+        </div>
+      <div className="grid grid-cols-1 gap-3 bg-muted/20 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-4">
         <StatCard
           hero
           gradient
@@ -855,14 +871,7 @@ const Promotions = () => {
         ))}
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="ml-auto flex w-fit max-w-full">
-          <TabsTrigger value="products">De productos</TabsTrigger>
-          <TabsTrigger value="groups">Por categoría o marca</TabsTrigger>
-          <TabsTrigger value="bundles">Paquetes</TabsTrigger>
-        </TabsList>
-
-        <TabsContent key={`products-${ready}`} value="products" className="vt-reveal mt-4 space-y-2">
+        <TabsContent key={`products-${ready}`} value="products" className="vt-reveal m-0 space-y-2 p-3 sm:p-4">
           {!ready ? null : productPromos.length === 0 ? (
             <EmptyState
               icon={<Tag size={26} aria-hidden="true" />}
@@ -895,7 +904,7 @@ const Promotions = () => {
           )}
         </TabsContent>
 
-        <TabsContent key={`groups-${ready}`} value="groups" className="vt-reveal mt-4 space-y-2">
+        <TabsContent key={`groups-${ready}`} value="groups" className="vt-reveal m-0 space-y-2 p-3 sm:p-4">
           {!ready ? null : groups.length === 0 ? (
             <EmptyState
               icon={<BadgePercent size={26} aria-hidden="true" />}
@@ -938,7 +947,7 @@ const Promotions = () => {
           )}
         </TabsContent>
 
-        <TabsContent key={`bundles-${ready}`} value="bundles" className="vt-reveal mt-4 space-y-2">
+        <TabsContent key={`bundles-${ready}`} value="bundles" className="vt-reveal m-0 space-y-2 p-3 sm:p-4">
           {!ready ? null : bundles.length === 0 ? (
             <EmptyState
               icon={<Package size={26} aria-hidden="true" />}
@@ -984,6 +993,7 @@ const Promotions = () => {
           )}
         </TabsContent>
       </Tabs>
+      </div>
 
       <GroupPromoDialog
         open={groupDialog.open}
@@ -1008,6 +1018,7 @@ const Promotions = () => {
       <AddProductModal
         open={!!editProduct}
         editProduct={editProduct}
+        focusSection="promo"
         onClose={() => setEditProduct(null)}
         onProductAdded={() => {
           setEditProduct(null);

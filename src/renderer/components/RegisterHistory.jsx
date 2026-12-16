@@ -87,6 +87,7 @@ import {
   DropdownMenuSeparator,
 } from "./ui/dropdown-menu";
 import { EmptyState } from "./ui/empty-state";
+import { HelpTip } from "./ui/help-tip";
 import {
   Tooltip,
   TooltipTrigger,
@@ -97,7 +98,6 @@ import { Spinner } from "./ui/spinner";
 import { cn } from "@/lib/utils";
 import { useDbChanges } from "../lib/useDbChanges";
 
-import PageHeader from "./PageHeader";
 import { fmtNumber, fmtMoney } from "../utils/format";
 
 const MOV_PER_PAGE = 25;
@@ -896,10 +896,6 @@ const RegisterHistory = () => {
 
   return (
     <div className="p-1">
-      <PageHeader
-        description="Consulta, filtra y reimprime cortes por fecha, caja o cajero"
-      />
-
       {error && (
         <div className="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
@@ -919,23 +915,26 @@ const RegisterHistory = () => {
           <div className="min-w-0">
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
           <div className="space-y-2 border-b border-border bg-muted/20 px-3 py-3 sm:px-4">
-            <div className="relative">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setPage(0);
-                }}
-                placeholder="Buscar por nombre..."
-                className="h-10 w-full pl-9"
-                aria-label="Buscar por nombre"
-              />
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setPage(0);
+                  }}
+                  placeholder="Buscar por nombre..."
+                  className="h-10 w-full pl-9"
+                  aria-label="Buscar por nombre"
+                />
+              </div>
+              <HelpTip label="Consulta, filtra y reimprime cortes por fecha, caja o cajero" />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className={isAdmin ? "min-w-0" : "col-span-2 min-w-0"}>

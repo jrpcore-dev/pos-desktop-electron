@@ -32,9 +32,9 @@ import {
   mxToday,
 } from "../utils/dateUtils";
 import { Input } from "./ui/input";
-import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import { Hint } from "./ui/hint";
+import { HelpTip } from "./ui/help-tip";
 import { fmtMoney, fmtMoneyAbs } from "../utils/format";
 import { buildReceiptHTML } from "../utils/receiptTemplate";
 import { prepareTicketLogo } from "../utils/logo";
@@ -74,7 +74,7 @@ const PAGE_SIZE = 20;
 const SortHead = ({ label, k, align = "left", active, dir, onSort }) => (
   <TableHead
     className={cn(
-      "cursor-pointer select-none whitespace-nowrap px-4 font-semibold text-foreground/75 hover:text-foreground",
+      "cursor-pointer select-none whitespace-nowrap bg-muted px-4 font-semibold text-foreground/75 hover:text-foreground",
       align === "right" && "text-right",
       align === "center" && "text-center",
     )}
@@ -841,11 +841,13 @@ const Transacciones = () => {
   const saleItems = detail?.items ?? [];
 
   const rangeLabel = [dateRange.from, dateRange.to].filter(Boolean).join(" a ") || "sin rango";
+  const hasHeaderActions = Boolean(
+    freshData || (!loading && (sales.length > 0 || expenses.length > 0)),
+  );
 
   return (
     <div className="p-1">
-      <PageHeader
-        description="Historial de ventas y egresos"
+      {hasHeaderActions && <PageHeader
         actions={
           <>
             {freshData && <FreshDataChip onClick={refreshNow} />}
@@ -872,7 +874,7 @@ const Transacciones = () => {
           ) : null}
           </>
         }
-      />
+      />}
 
       {!loading && error && (
         <div className="mb-4 flex w-full items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
@@ -881,132 +883,135 @@ const Transacciones = () => {
         </div>
       )}
 
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            prominent
-            hero
-            gradient
-            size="sm"
-            icon={<CircleDollarSign />}
-            label="Total ventas"
-            value={fmtMoney(total)}
-            loading={loading}
-          />
-          <StatCard
-            prominent
-            size="sm"
-            icon={<Ban />}
-            tone="destructive"
-            label="Egresos"
-            value={fmtMoney(totalExpenses)}
-            loading={loading}
-          />
-          <StatCard
-            prominent
-            size="sm"
-            icon={<ReceiptText />}
-            tone="success"
-            label="Ventas"
-            value={String(count)}
-            loading={loading}
-          />
-          <StatCard
-            prominent
-            size="sm"
-            icon={<XCircle />}
-            tone="warning"
-            label="Canceladas"
-            value={String(canceledSales.length)}
-            loading={loading}
-          />
-      </div>
-
-      {(loading || byMethod.length > 0) && (
-        <div className="mb-5 flex flex-wrap items-center gap-2">
-          {loading ? (
-            <Skeleton className="h-[30px] w-40 rounded-lg" />
-          ) : byMethod.map((m) => {
-            const meta = methodMeta[m.payment_method] || { label: m.payment_method || "—", icon: Banknote, cls: "text-muted-foreground" };
-            const Icon = meta.icon;
-            return (
-              <button
-                key={m.payment_method || "otros"}
-                type="button"
-                onClick={() => setMethod(method === m.payment_method ? "" : m.payment_method)}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-              >
-                <Icon size={14} className={meta.cls} />
-                <span className="font-semibold text-foreground">{meta.label}</span>
-                <span>{m.count} ventas</span>
-                <span className="font-semibold text-foreground">{fmtMoney(m.total)}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-4">
-          <TabsTrigger value="ventas">Ventas</TabsTrigger>
-          <TabsTrigger value="gastos">Gastos</TabsTrigger>
-        </TabsList>
+        <div className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm ring-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/65 p-3 sm:px-5 sm:py-4">
+            <TabsList>
+              <TabsTrigger value="ventas">Ventas</TabsTrigger>
+              <TabsTrigger value="gastos">Gastos</TabsTrigger>
+            </TabsList>
 
-      <div className="mb-5 rounded-xl border border-border bg-card p-4 shadow-sm">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1.5 lg:col-span-2">
-            <Label htmlFor="tr-search">
-              {activeTab === "gastos" ? "Buscar egreso" : "Buscar venta"}
-            </Label>
-            <div className="relative">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="tr-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={activeTab === "gastos" ? "Descripción o caja" : "Producto, código, folio o cajero"}
-                className="pl-10 rounded-lg"
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <HelpTip label="Historial de ventas y egresos" />
+              <div className="relative min-w-0 flex-1 sm:flex-none">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="tr-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label={activeTab === "gastos" ? "Buscar egreso" : "Buscar venta"}
+                  placeholder={activeTab === "gastos" ? "Descripción o caja" : "Producto, código, folio o cajero"}
+                  className="h-9 w-full rounded-lg pl-9 sm:w-[300px] lg:w-[380px]"
+                />
+              </div>
+              <Select value={method || "all"} onValueChange={(value) => setMethod(value === "all" ? "" : value)}>
+                <SelectTrigger id="tr-method" aria-label="Método de pago" className="h-9 w-[150px] rounded-lg">
+                  <SelectValue placeholder="Todos" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value="cash">Efectivo</SelectItem>
+                  <SelectItem value="card">Tarjeta</SelectItem>
+                  <SelectItem value="transfer">Transferencia</SelectItem>
+                </SelectContent>
+              </Select>
+              <DateRangePicker
+                value={dateRange}
+                onApply={applyRange}
+                placeholder="Rango de fechas"
+                className="h-9 w-full rounded-lg sm:w-[220px]"
               />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="tr-method">Método de pago</Label>
-            <Select value={method || "all"} onValueChange={(value) => setMethod(value === "all" ? "" : value)}>
-              <SelectTrigger id="tr-method">
-                <SelectValue placeholder="Todos" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                <SelectItem value="cash">Efectivo</SelectItem>
-                <SelectItem value="card">Tarjeta</SelectItem>
-                <SelectItem value="transfer">Transferencia</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Rango de fechas</Label>
-            <DateRangePicker
-              value={dateRange}
-              onApply={applyRange}
-              placeholder="Rango de fechas"
-              className="sm:w-full w-full"
+
+          <div className="grid grid-cols-1 gap-3 border-b border-border/65 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-4">
+            <StatCard
+              prominent
+              hero
+              gradient
+              size="sm"
+              icon={<CircleDollarSign />}
+              label="Total ventas"
+              value={fmtMoney(total)}
+              loading={loading}
+            />
+            <StatCard
+              prominent
+              size="sm"
+              icon={<Ban />}
+              tone="success"
+              label="Egresos"
+              value={fmtMoney(totalExpenses)}
+              loading={loading}
+              className="border-border/65 bg-muted/80"
+            />
+            <StatCard
+              prominent
+              size="sm"
+              icon={<ReceiptText />}
+              tone="success"
+              label="Ventas"
+              value={String(count)}
+              loading={loading}
+              className="border-border/65 bg-muted/80"
+            />
+            <StatCard
+              prominent
+              size="sm"
+              icon={<XCircle />}
+              tone="success"
+              label="Canceladas"
+              value={String(canceledSales.length)}
+              loading={loading}
+              className="border-border/65 bg-muted/80"
             />
           </div>
-        </div>
-      </div>
 
-        <TabsContent value="ventas" className="space-y-4">
+          {(loading || byMethod.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-border/65 px-3 py-3 sm:px-5">
+              {loading ? (
+                <Skeleton className="h-7 w-40 rounded-full" />
+              ) : (
+                byMethod.map((m) => {
+                  const meta = methodMeta[m.payment_method] || { label: m.payment_method || "—", icon: Banknote, cls: "text-muted-foreground" };
+                  const Icon = meta.icon;
+                  const active = method === m.payment_method;
+                  return (
+                    <button
+                      key={m.payment_method || "otros"}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setMethod(active ? "" : m.payment_method)}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border/65 bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                      )}
+                    >
+                      <Icon size={14} className={active ? "text-primary-foreground" : meta.cls} />
+                      <span className="font-medium">{meta.label}</span>
+                      <span className={active ? "text-primary-foreground/85" : ""}>{m.count} ventas</span>
+                      <span className="font-semibold tabular-nums">{fmtMoney(m.total)}</span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+        <TabsContent value="ventas" className="m-0 space-y-0">
           {searchError && (
-            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p role="alert" className="mx-4 mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {searchError}
             </p>
           )}
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
-            <Table>
+          <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <SortHead label="Venta" k="id" active={saleSortKey === "id"} dir={saleSortDir} onSort={handleSaleSort} />
@@ -1065,11 +1070,11 @@ const Transacciones = () => {
                   ))
                 )}
               </TableBody>
-            </Table>
-          </div>
+          </Table>
 
           {!loading && sortedSales.length > 0 && totalPages > 1 && (
-            <Pagination className="mt-4">
+            <div className="border-t border-border/65 px-4 py-3 sm:px-5">
+              <Pagination>
               <PaginationInfo>
                 Mostrando {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, sortedSales.length)} de{" "}
                 {sortedSales.length}
@@ -1091,13 +1096,13 @@ const Transacciones = () => {
                   onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                 />
               </PaginationControls>
-            </Pagination>
+              </Pagination>
+            </div>
           )}
         </TabsContent>
 
-        <TabsContent value="gastos" className="space-y-4">
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
-            <Table>
+        <TabsContent value="gastos" className="m-0 space-y-0">
+          <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <SortHead label="Fecha" k="created_at" active={expSortKey === "created_at"} dir={expSortDir} onSort={handleExpSort} />
@@ -1147,11 +1152,10 @@ const Transacciones = () => {
                   ))
                 )}
               </TableBody>
-            </Table>
-          </div>
+          </Table>
 
           {!loading && sortedExpenses.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/65 px-4 py-3 sm:px-5">
               <p className="text-sm text-muted-foreground">
                 Total egresos:{" "}
                 <span className="font-bold text-red-600 dark:text-red-400">-{fmtMoney(totalExpenses)}</span>
@@ -1184,6 +1188,7 @@ const Transacciones = () => {
             </div>
           )}
         </TabsContent>
+        </div>
       </Tabs>
 
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>

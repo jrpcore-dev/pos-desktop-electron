@@ -4,6 +4,7 @@ import { useDbChanges } from "../lib/useDbChanges";
 import {
   PlusCircle,
   Search,
+  SearchX,
   Pencil,
   Trash2,
   Users,
@@ -61,6 +62,8 @@ import {
   TableRow,
 } from "./ui/table";
 import { Skeleton } from "./ui/skeleton";
+import { EmptyState } from "./ui/empty-state";
+import { HelpTip } from "./ui/help-tip";
 import { Switch } from "./ui/switch";
 import { InitialsAvatar } from "./ui/initials-avatar";
 import { StatCard } from "./ui/stat-card";
@@ -71,7 +74,6 @@ import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { useCashier } from "../contexts/CashierContext";
 import { useFeatures } from "../lib/useFeatures";
 
-import PageHeader from "./PageHeader";
 import ProductPicker from "./ProductPicker";
 import TiersSheet from "./TiersSheet";
 import { fmtMoney } from "../utils/format";
@@ -532,10 +534,27 @@ const Customers = () => {
   return (
     <TooltipProvider delayDuration={200}>
     <div className="p-1">
-      <PageHeader
-        description="Gestiona tus clientes, niveles y precios especiales"
-        actions={
-          <>
+      {/* Con fiado: la lista de clientes o el historial de todos sus movimientos. */}
+      <div className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm ring-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/65 p-3 sm:px-5 sm:py-4">
+          {creditOn ? (
+            <Tabs value={view} onValueChange={setView}>
+              <TabsList aria-label="Vista">
+                <TabsTrigger value="clientes">
+                  <Users className="size-4" aria-hidden />
+                  Clientes
+                </TabsTrigger>
+                <TabsTrigger value="movimientos">
+                  <History className="size-4" aria-hidden />
+                  Movimientos
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          ) : (
+            <span />
+          )}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <HelpTip label="Gestiona tus clientes, niveles y precios especiales" />
             <Button variant="outline" onClick={() => setTiersOpen(true)} className="shrink-0">
               <Layers className="h-4 w-4" />
               Niveles
@@ -544,93 +563,77 @@ const Customers = () => {
               <PlusCircle className="h-4 w-4" />
               Nuevo Cliente
             </Button>
-          </>
-        }
-      />
-
-      {/* Con fiado: la lista de clientes o el historial de todos sus movimientos. */}
-      {creditOn && (
-        <Tabs value={view} onValueChange={setView} className="mb-5 flex justify-center">
-          <TabsList aria-label="Vista" className="grid w-full max-w-[22rem] grid-cols-2">
-            <TabsTrigger value="clientes">
-              <Users className="size-4" aria-hidden />
-              Clientes
-            </TabsTrigger>
-            <TabsTrigger value="movimientos">
-              <History className="size-4" aria-hidden />
-              Movimientos
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
-
-      {creditOn && view === "movimientos" ? (
-        <CreditHistory onOpenCustomer={setAccountCustomer} />
-      ) : (
-      <>
-      {creditOn && (
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard
-          prominent
-          size="sm"
-          icon={<Users />}
-          tone="primary"
-          label="Clientes"
-          value={customers.length}
-          loading={loading}
-          onClick={() => setOnlyDebt(false)}
-          hint="Ver todos los clientes"
-        />
-        <StatCard
-          prominent
-          size="sm"
-          icon={<HandCoins />}
-          tone="destructive"
-          label="Cuentas por cobrar"
-          value={creditStatus === "ready" ? fmtMoney(credit.receivable) : "—"}
-          loading={creditStatus === "loading"}
-          caption={
-            creditStatus !== "ready"
-              ? "Saldo no disponible"
-              : credit.debtors > 0
-              ? `${credit.debtors} ${credit.debtors === 1 ? "cliente debe" : "clientes deben"}`
-              : "Nadie debe"
-          }
-          onClick={() => setOnlyDebt((v) => !v)}
-          disabled={creditStatus !== "ready"}
-          active={onlyDebt}
-          hint={onlyDebt ? "Quitar filtro" : "Ver solo clientes con adeudo"}
-        />
-      </div>
-      )}
-
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
-          <div className="relative w-full sm:max-w-[26rem]">
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              ref={searchRef}
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar clientes…"
-              className="h-10 pl-9"
-              aria-label="Buscar clientes"
-            />
           </div>
-          {creditOn && (
-            <Tabs className="ml-auto" value={onlyDebt ? "debt" : "all"} onValueChange={(value) => setOnlyDebt(value === "debt")}>
-              <TabsList aria-label="Filtrar clientes por saldo">
-                <TabsTrigger value="all">Todos</TabsTrigger>
-                <TabsTrigger value="debt" disabled={creditStatus !== "ready"}>Con adeudo</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          )}
         </div>
+
+        {creditOn && view === "movimientos" ? (
+          <CreditHistory onOpenCustomer={setAccountCustomer} />
+        ) : (
+          <>
+            {creditOn && (
+              <div className="grid grid-cols-1 gap-3 border-b border-border/65 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-3">
+                <StatCard
+                  prominent
+                  size="sm"
+                  icon={<Users />}
+                  tone="primary"
+                  label="Clientes"
+                  value={customers.length}
+                  loading={loading}
+                  onClick={() => setOnlyDebt(false)}
+                  hint="Ver todos los clientes"
+                  className="border-border/65 bg-muted/80"
+                />
+                <StatCard
+                  prominent
+                  size="sm"
+                  icon={<HandCoins />}
+                  tone="destructive"
+                  label="Cuentas por cobrar"
+                  value={creditStatus === "ready" ? fmtMoney(credit.receivable) : "—"}
+                  loading={creditStatus === "loading"}
+                  caption={
+                    creditStatus !== "ready"
+                      ? "Saldo no disponible"
+                      : credit.debtors > 0
+                      ? `${credit.debtors} ${credit.debtors === 1 ? "cliente debe" : "clientes deben"}`
+                      : "Nadie debe"
+                  }
+                  onClick={() => setOnlyDebt((v) => !v)}
+                  disabled={creditStatus !== "ready"}
+                  active={onlyDebt}
+                  hint={onlyDebt ? "Quitar filtro" : "Ver solo clientes con adeudo"}
+                  className="border-border/65 bg-muted/80"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 border-b border-border/65 p-3 sm:px-5 sm:py-4">
+              <div className="relative w-full sm:w-[300px] lg:w-[380px]">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  ref={searchRef}
+                  type="search"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Buscar clientes…"
+                  className="h-9 rounded-lg pl-9"
+                  aria-label="Buscar clientes"
+                />
+              </div>
+              {creditOn && (
+                <Tabs className="ml-auto" value={onlyDebt ? "debt" : "all"} onValueChange={(value) => setOnlyDebt(value === "debt")}>
+                  <TabsList aria-label="Filtrar clientes por saldo">
+                    <TabsTrigger value="all">Todos</TabsTrigger>
+                    <TabsTrigger value="debt" disabled={creditStatus !== "ready"}>Con adeudo</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              )}
+            </div>
         <Table containerClassName="max-h-[calc(100vh-21rem)]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -669,25 +672,42 @@ const Customers = () => {
               ))}
             {!loading && list.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={creditOn ? 5 : 4} className="h-40 px-4 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                    <span className="flex size-12 items-center justify-center rounded-full bg-muted">
-                      <Users size={22} className="opacity-60" />
-                    </span>
-                    <p className="text-sm">
-                      {onlyDebt
-                        ? "Ningún cliente debe"
-                        : searchTerm
-                          ? "No se encontraron clientes"
-                          : "No hay clientes registrados"}
-                    </p>
-                    {!searchTerm && !onlyDebt && (
-                      <Button size="sm" onClick={openCreate}>
-                        <PlusCircle className="h-4 w-4" />
-                        Nuevo Cliente
-                      </Button>
-                    )}
-                  </div>
+                <TableCell colSpan={creditOn ? 5 : 4} className="p-0">
+                  {onlyDebt ? (
+                    <EmptyState
+                      icon={<HandCoins size={26} aria-hidden="true" />}
+                      title="Ningún cliente debe"
+                      description="Todos tus clientes están al corriente."
+                      action={
+                        <Button size="sm" variant="outline" onClick={() => setOnlyDebt(false)}>
+                          Ver todos
+                        </Button>
+                      }
+                    />
+                  ) : searchTerm ? (
+                    <EmptyState
+                      icon={<SearchX size={26} aria-hidden="true" />}
+                      title="No se encontraron clientes"
+                      description={`Ningún cliente coincide con “${searchTerm.trim()}”. Prueba con otro nombre.`}
+                      action={
+                        <Button size="sm" variant="outline" onClick={() => setSearchTerm("")}>
+                          Limpiar búsqueda
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={<Users size={26} aria-hidden="true" />}
+                      title="Aún no tienes clientes"
+                      description="Registra clientes para identificarlos, asignarles un nivel y guardar sus precios especiales."
+                      action={
+                        <Button size="sm" onClick={openCreate}>
+                          <PlusCircle className="h-4 w-4" />
+                          Nuevo Cliente
+                        </Button>
+                      }
+                    />
+                  )}
                 </TableCell>
               </TableRow>
             )}
@@ -811,9 +831,9 @@ const Customers = () => {
             )}
           </div>
         )}
+          </>
+        )}
       </div>
-      </>
-      )}
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent

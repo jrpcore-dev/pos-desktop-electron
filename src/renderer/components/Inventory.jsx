@@ -34,6 +34,7 @@ import {
   Loader2,
   X,
   CalendarClock,
+  FileText,
 } from "lucide-react";
 import AddProductModal from "./AddProductModal";
 import { CardSkeleton } from "./Skeletons";
@@ -93,10 +94,12 @@ import { getStockStatus } from "./ui/stock-status";
 import { StatCard } from "./ui/stat-card";
 import { Calendar } from "./ui/calendar";
 import { Hint } from "./ui/hint";
+import { HelpTip } from "./ui/help-tip";
 import { useFeatures } from "../lib/useFeatures";
 import { promoInfo } from "../utils/cartMath";
 
 import PageHeader from "./PageHeader";
+import QuoteBuilder from "./QuoteBuilder";
 import { fmtMoney } from "../utils/format";
 
 const ROW_HEIGHT = 52;
@@ -604,7 +607,7 @@ const InventoryStatsCards = React.memo(function InventoryStatsCards({
 }) {
   const toggle = (key) => onStockFilter(stockFilter === key ? "" : key);
   return (
-    <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mb-0 grid grid-cols-1 gap-3 bg-muted/20 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
       <StatCard
         prominent
         size="sm"
@@ -676,6 +679,7 @@ const Inventory = () => {
   const [loading, setLoading] = useState(true);
   const rowsClass = useRowsEntering(loading);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -1296,10 +1300,13 @@ const Inventory = () => {
 
   return (
     <div className="p-1">
+      <div className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm">
       <PageHeader
-        description="Catálogo con precios, existencias y márgenes"
+        className="mb-0 w-full border-0 p-3 sm:px-5 sm:py-4 sm:justify-end"
+        actionsClassName="w-full justify-end"
         actions={
-          <>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <HelpTip label="Catálogo con precios, existencias y márgenes" />
             <SButton
               variant="outline"
               className="shrink-0"
@@ -1307,6 +1314,10 @@ const Inventory = () => {
             >
               <Download className="h-4 w-4" />
               Exportar
+            </SButton>
+            <SButton variant="outline" className="shrink-0" onClick={() => setQuoteOpen(true)}>
+              <FileText className="h-4 w-4" />
+              Cotizar
             </SButton>
             <SButton className="shrink-0" onClick={() => setIsModalOpen(true)}>
               <PlusCircle className="h-4 w-4" />
@@ -1320,7 +1331,7 @@ const Inventory = () => {
                 </Kbd>
               </KbdGroup>
             </SButton>
-          </>
+          </div>
         }
       />
 
@@ -1334,7 +1345,7 @@ const Inventory = () => {
         />
       )}
 
-      <div className="mb-5 rounded-xl border border-border bg-card p-4">
+      <div className="mb-0 border-b border-border/65 bg-muted/10 p-3 sm:p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
           <div className="space-y-1.5">
             <Label htmlFor="inv-search">Buscar productos</Label>
@@ -1408,7 +1419,7 @@ const Inventory = () => {
           <div
             ref={tableScrollRef}
             onScroll={handleScroll}
-            className="min-h-0 w-full flex-1 overflow-y-auto rounded-xl border border-border bg-card shadow-md"
+            className="min-h-0 w-full flex-1 overflow-y-auto rounded-none border-0 bg-card shadow-none"
           >
             <STable containerClassName="overflow-visible">
               <STableHeader>
@@ -1509,6 +1520,7 @@ const Inventory = () => {
           </div>
         </div>
       </STooltipProvider>
+      </div>
 
       {!loading && total > pageSize && (
         <PaginationBar
@@ -1543,6 +1555,20 @@ const Inventory = () => {
         onProductAdded={handleProductAdded}
         editProduct={selectedProduct}
         focusSection={editFocus}
+      />
+
+      <QuoteBuilder
+        open={quoteOpen}
+        onOpenChange={setQuoteOpen}
+        onPrint={async (html) => {
+          try {
+            const result = await window.api.invoke("print-receipt", html);
+            if (!result?.success) throw new Error(result?.error || "No se pudo imprimir la cotización");
+            notify("Cotización guardada e impresa", "success");
+          } catch (error) {
+            notify(`La cotización se guardó, pero no se pudo imprimir: ${error.message}`, "warning");
+          }
+        }}
       />
 
 

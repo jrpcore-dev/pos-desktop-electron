@@ -27,6 +27,7 @@ import {
 } from "./ui/table";
 import { Skeleton } from "./ui/skeleton";
 import { EmptyState } from "./ui/empty-state";
+import { HelpTip } from "./ui/help-tip";
 import {
   Tooltip,
   TooltipContent,
@@ -35,8 +36,6 @@ import {
 } from "./ui/tooltip";
 import { usePagination } from "../lib/usePagination";
 import PaginationBar from "./PaginationBar";
-
-import PageHeader from "./PageHeader";
 
 const CAT_COLORS = [
   "hsl(var(--category-1))",
@@ -240,36 +239,34 @@ const filtered = useMemo(
   return (
     <TooltipProvider delayDuration={200}>
     <div className="p-1">
-      <PageHeader
-        description="Gestiona las categorías de productos"
-        actions={
-          <Button onClick={() => handleOpen()}>
-            <Plus className="h-4 w-4" />
-            Nueva Categoría
-          </Button>
-        }
-      />
-
-      <div className="relative mb-5 max-w-sm">
-        <Search
-          size={16}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={searchTerm}
-          onChange={(e) => {
-            setSearchTerm(e.target.value);
-            resetPage();
-          }}
-          placeholder="Buscar categorías por nombre..."
-          className="h-10 pl-9"
-          aria-label="Buscar categorías por nombre"
-        />
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
+      <div className="overflow-hidden rounded-2xl border border-border/65 bg-card shadow-sm ring-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/65 p-3 sm:px-5 sm:py-4">
+          <div className="relative w-full sm:w-[340px] lg:w-[440px]">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                resetPage();
+              }}
+              placeholder="Buscar categorías por nombre..."
+              className="h-10 rounded-lg pl-10"
+              aria-label="Buscar categorías por nombre"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <HelpTip label="Gestiona las categorías de productos" />
+            <Button onClick={() => handleOpen()} className="shrink-0">
+              <Plus className="h-4 w-4" />
+              Nueva Categoría
+            </Button>
+          </div>
+        </div>
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -360,18 +357,20 @@ const filtered = useMemo(
             )}
           </TableBody>
         </Table>
-      </div>
 
-      {!loading && filtered.length > 0 && totalPages > 1 && (
-        <PaginationBar
-          pageStart={pageStart}
-          pageSize={PAGE_SIZE}
-          totalItems={filtered.length}
-          page={currentPage}
-          totalPages={totalPages}
-          setPage={setPage}
-        />
-      )}
+        {!loading && filtered.length > 0 && totalPages > 1 && (
+          <div className="border-t border-border/65 px-4 py-3 sm:px-5 [&>nav]:mt-0">
+            <PaginationBar
+              pageStart={pageStart}
+              pageSize={PAGE_SIZE}
+              totalItems={filtered.length}
+              page={currentPage}
+              totalPages={totalPages}
+              setPage={setPage}
+            />
+          </div>
+        )}
+      </div>
 
       <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
         <SheetContent side="right" className="sm:max-w-lg">

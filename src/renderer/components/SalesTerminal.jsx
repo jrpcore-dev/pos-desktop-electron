@@ -41,7 +41,7 @@ import {
 } from "./ui/resizable";
 import { cn } from "@/lib/utils";
 import { useToast } from "./ToastProvider";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { isContainerUnit, unitLabels } from "../utils/unitLabels";
 import {
   calcFinalPrice,
@@ -145,7 +145,10 @@ const SalesTerminal = ({ saleCarts }) => {
   const { cashier } = useCashier();
   const notify = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const [barcode, setBarcode] = useState("");
+  const loadedQuoteRef = useRef(null);
+  const pendingQuoteRef = useRef(null);
   const {
     carts,
     activeIndex,
@@ -1056,10 +1059,35 @@ if (e.key === "Tab" && !isEditable) {
     [notify],
   );
 
+  useEffect(() => {
+    const quoteRows = location.state?.quoteToSell;
+    const quoteId = location.state?.quoteId || location.key;
+    if (!Array.isArray(quoteRows) || quoteRows.length === 0) {
+      loadedQuoteRef.current = null;
+      pendingQuoteRef.current = null;
+      return;
+    }
+    if (loadedQuoteRef.current === quoteId) return;
+    if (cart.length > 0) {
+      if (pendingQuoteRef.current !== quoteId) {
+        pendingQuoteRef.current = quoteId;
+        newSale();
+      }
+      return;
+    }
+    loadedQuoteRef.current = quoteId;
+    pendingQuoteRef.current = null;
+    setCart(quoteRows);
+    setPaymentMethod("cash");
+    setCustomer(null, null);
+    showNotification("Cotización cargada. Revisa el carrito y cobra para abrir la caja.", "success");
+    navigate("/", { replace: true, state: null });
+  }, [location.state, location.key, cart.length, newSale, setCart, setPaymentMethod, setCustomer, navigate, showNotification]);
+
   const repriceCart = (nextPricing) => {
     setCart((prev) =>
       prev.map((it) => {
-        if (it.isManual || typeof it.id !== "number") return it;
+        if (it.isManual || it.quotePriceLocked || typeof it.id !== "number") return it;
         const catalog = it.catalogPrice ?? it.price;
         const special = customerPriceForLine(it, nextPricing, {
           isBox: it.isBoxItem,
