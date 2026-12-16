@@ -24,6 +24,7 @@ import {
 } from "./ui/table";
 import { Skeleton } from "./ui/skeleton";
 import { EmptyState } from "./ui/empty-state";
+import { SectionEmptyArt } from "./ui/section-empty-art";
 import { HelpTip } from "./ui/help-tip";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
@@ -539,6 +540,7 @@ const Suppliers = () => {
                 <TableCell colSpan={4} className="p-0">
                   {suppliers.length === 0 ? (
                     <EmptyState
+                      artwork={<SectionEmptyArt type="suppliers" />}
                       icon={<Truck size={26} aria-hidden="true" />}
                       title="Aún no tienes proveedores"
                       description="Registra a quién le compras para llevar el control de contacto y días de entrega."
@@ -551,6 +553,7 @@ const Suppliers = () => {
                     />
                   ) : (
                     <EmptyState
+                      artwork={<SectionEmptyArt type="suppliers" />}
                       icon={<SearchX size={26} aria-hidden="true" />}
                       title="No se encontraron proveedores"
                       description={`Ningún proveedor coincide con “${searchTerm.trim()}”. Prueba con otro nombre.`}
@@ -600,7 +603,7 @@ const Suppliers = () => {
       <Sheet open={modalOpen} onOpenChange={setModalOpen}>
         <SheetContent
           side="right"
-          className="sm:max-w-lg"
+          className="w-full sm:max-w-xl"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) handleSubmit(onSubmit)();
           }}

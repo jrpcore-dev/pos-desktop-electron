@@ -502,7 +502,7 @@ const Cashiers = () => {
       <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
         <SheetContent
           side="right"
-          className="sm:max-w-lg"
+          className="w-full sm:max-w-xl"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) handleSave();
           }}

@@ -373,7 +373,7 @@ const filtered = useMemo(
       </div>
 
       <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
-        <SheetContent side="right" className="sm:max-w-lg">
+        <SheetContent side="right" className="w-full sm:max-w-xl">
           <SheetBrandHeader
             icon={<Shapes />}
             title={<>{editing ? "Editar Categoría" : "Nueva Categoría"}</>}

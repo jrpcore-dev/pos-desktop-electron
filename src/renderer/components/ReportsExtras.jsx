@@ -101,6 +101,7 @@ export function MovementView({ startDate, endDate, deviceId, periodLabel = "peri
   if (!sel) {
     return (
       <EmptyState
+        compact
         icon={<ShoppingBasket className="h-6 w-6" />}
         title="Sin ventas en este periodo"
         description="Cuando se venda algo, aquí verás cómo se movió cada producto día por día."

@@ -24,6 +24,8 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Checkbox } from "./ui/checkbox";
 import { Skeleton } from "./ui/skeleton";
+import { EmptyState } from "./ui/empty-state";
+import { SectionEmptyArt } from "./ui/section-empty-art";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { CreditMovementList, METHOD_LABEL } from "./credit/CreditMovementList";
 import { fmtMoney } from "../utils/format";
@@ -396,9 +398,13 @@ const CustomerCreditSheet = ({ customer, open, onClose, cashier, onChanged, init
               ))}
             </div>
           ) : shown.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
-              {data.hasMovements ? "Nada en este filtro" : "Sin movimientos todavía"}
-            </p>
+            <EmptyState
+              compact
+              className="rounded-lg border border-dashed border-border"
+              artwork={<SectionEmptyArt type="credit" />}
+              title={data.hasMovements ? "Nada en este filtro" : "Sin movimientos todavía"}
+              description="Aquí se mostrarán las ventas fiadas y los abonos."
+            />
           ) : (
             <CreditMovementList
               movements={shown}

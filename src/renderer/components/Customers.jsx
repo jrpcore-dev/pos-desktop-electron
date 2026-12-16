@@ -63,6 +63,7 @@ import {
 } from "./ui/table";
 import { Skeleton } from "./ui/skeleton";
 import { EmptyState } from "./ui/empty-state";
+import { SectionEmptyArt } from "./ui/section-empty-art";
 import { HelpTip } from "./ui/help-tip";
 import { Switch } from "./ui/switch";
 import { InitialsAvatar } from "./ui/initials-avatar";
@@ -675,6 +676,7 @@ const Customers = () => {
                 <TableCell colSpan={creditOn ? 5 : 4} className="p-0">
                   {onlyDebt ? (
                     <EmptyState
+                      artwork={<SectionEmptyArt type="credit" />}
                       icon={<HandCoins size={26} aria-hidden="true" />}
                       title="Ningún cliente debe"
                       description="Todos tus clientes están al corriente."
@@ -838,7 +840,7 @@ const Customers = () => {
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent
           side="right"
-          className="flex flex-col sm:max-w-md"
+          className="flex w-full flex-col sm:max-w-lg"
           onKeyDown={(e) => {
             if (
               e.key === "Enter" &&

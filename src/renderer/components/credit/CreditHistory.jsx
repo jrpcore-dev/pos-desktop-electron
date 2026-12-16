@@ -8,6 +8,7 @@ import { Input } from "../ui/input";
 import { Skeleton } from "../ui/skeleton";
 import { StatCard } from "../ui/stat-card";
 import { EmptyState } from "../ui/empty-state";
+import { SectionEmptyArt } from "../ui/section-empty-art";
 import { DateRangePicker } from "../ui/date-range-picker";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { CreditMovementList } from "./CreditMovementList";
@@ -157,6 +158,7 @@ const CreditHistory = ({ onOpenCustomer }) => {
           </div>
         ) : movements.length === 0 ? (
           <EmptyState
+            artwork={<SectionEmptyArt type="credit" />}
             className="py-12"
             title={data?.error ? "No se pudo cargar el historial" : "Sin movimientos en este periodo"}
             description={

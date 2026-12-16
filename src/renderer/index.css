@@ -1082,6 +1082,64 @@ body {
   border-radius: 50%;
 }
 
+.expense-empty-receipt {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: expense-receipt 4s ease-in-out infinite;
+}
+.expense-empty-coin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: expense-coin 4s ease-in-out infinite;
+}
+@keyframes expense-receipt {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  45%, 70% { transform: translateY(-3px) rotate(-5deg); }
+}
+@keyframes expense-coin {
+  0%, 25%, 85%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-5px); }
+  60% { transform: translateY(1px); }
+  70% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .expense-empty-receipt, .expense-empty-coin { animation: none; }
+}
+
+.section-art-float, .section-art-slide, .section-art-drive, .section-art-receipt, .section-art-coin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.section-art-float { animation: section-art-float 4s ease-in-out infinite; }
+.section-art-slide { animation: section-art-slide 4s ease-in-out infinite; }
+.section-art-drive { animation: section-art-drive 4s ease-in-out infinite; }
+.section-art-receipt { animation: section-art-receipt 4s ease-in-out infinite; }
+.section-art-coin { animation: section-art-coin 4s ease-in-out infinite; }
+@keyframes section-art-float {
+  0%, 25%, 85%, 100% { transform: translateY(0); }
+  50%, 65% { transform: translateY(-3px); }
+}
+@keyframes section-art-slide {
+  0%, 25%, 85%, 100% { transform: translateX(0); }
+  50%, 65% { transform: translateX(4px); }
+}
+@keyframes section-art-drive {
+  0%, 25%, 85%, 100% { transform: translateX(0); }
+  50%, 65% { transform: translateX(5px); }
+}
+@keyframes section-art-receipt {
+  0%, 25%, 85%, 100% { transform: translateY(0); }
+  50%, 65% { transform: translateY(-4px); }
+}
+@keyframes section-art-coin {
+  0%, 25%, 85%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  65% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .section-art-float, .section-art-slide, .section-art-drive, .section-art-receipt, .section-art-coin { animation: none; }
+}
+
 /* Primera configuración: el ticket sale solo y caen los dos sellos. */
 .vt-auto {
   animation: vt-print 2900ms cubic-bezier(0.3, 0.1, 0.3, 1) 250ms both;

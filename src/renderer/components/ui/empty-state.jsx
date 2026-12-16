@@ -4,17 +4,18 @@ import { cn } from "@/lib/utils";
 import { VendiaBolt } from "../TicketPrinter";
 
 const EmptyState = React.forwardRef(
-  ({ className, icon, title, description, action, ...props }, ref) => (
+  ({ className, compact = false, artwork, icon, title, description, action, ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        "flex flex-col items-center justify-center gap-1.5 px-4 py-10 text-center",
+        "flex flex-col items-center justify-center px-4 text-center",
+        compact ? "gap-1.5 py-6" : "min-h-[260px] gap-2 py-12",
         className
       )}
       {...props}
     >
       {/* Ticket en blanco: renglones sin imprimir y el sello todavía por poner. */}
-      <div className="vt-stage vt-empty" aria-hidden="true">
+      {artwork || <div className="vt-stage vt-empty" aria-hidden="true">
         <VendiaBolt className="vt-empty-bolt" />
         <div className="vt-empty-paper">
           {icon && <span className="vt-empty-icon">{icon}</span>}
@@ -23,7 +24,7 @@ const EmptyState = React.forwardRef(
           <i />
         </div>
         <span className="vt-empty-seal" />
-      </div>
+      </div>}
       {title && <p className="text-base font-bold text-foreground">{title}</p>}
       {description && (
         <p className="max-w-sm text-sm text-muted-foreground">{description}</p>

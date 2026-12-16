@@ -35,6 +35,8 @@ import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { Hint } from "./ui/hint";
 import { HelpTip } from "./ui/help-tip";
+import { EmptyState } from "./ui/empty-state";
+import { SectionEmptyArt } from "./ui/section-empty-art";
 import { fmtMoney, fmtMoneyAbs } from "../utils/format";
 import { buildReceiptHTML } from "../utils/receiptTemplate";
 import { prepareTicketLogo } from "../utils/logo";
@@ -1048,20 +1050,15 @@ const Transacciones = () => {
                   ))
                 ) : sortedSales.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="h-28 px-4 text-center">
-                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                        {search || method ? (
-                          <>
-                            <SearchX size={32} className="opacity-40" />
-                            <p className="text-sm">Sin resultados con los filtros aplicados</p>
-                          </>
-                        ) : (
-                          <>
-                            <ReceiptText size={32} className="opacity-40" />
-                            <p className="text-sm">No hay ventas en el rango seleccionado</p>
-                          </>
-                        )}
-                      </div>
+                    <TableCell colSpan={8} className="p-0 text-center">
+                      <EmptyState
+                        artwork={<SectionEmptyArt type="transactions" />}
+                        icon={search || method ? <SearchX /> : <ReceiptText />}
+                        title={search || method ? "Sin resultados con los filtros aplicados" : "No hay ventas en el rango seleccionado"}
+                        description={search || method
+                          ? "Prueba con otra búsqueda o cambia los filtros para ver más ventas."
+                          : "Selecciona otro rango de fechas para consultar las ventas registradas."}
+                      />
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -1130,20 +1127,15 @@ const Transacciones = () => {
                   ))
                 ) : sortedExpenses.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-28 px-4 text-center">
-                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                        {search ? (
-                          <>
-                            <SearchX size={32} className="opacity-40" />
-                            <p className="text-sm">Sin resultados con los filtros aplicados</p>
-                          </>
-                        ) : (
-                          <>
-                            <Ban size={32} className="opacity-40" />
-                            <p className="text-sm">No hay egresos en el rango seleccionado</p>
-                          </>
-                        )}
-                      </div>
+                    <TableCell colSpan={5} className="p-0 text-center">
+                      <EmptyState
+                        artwork={<SectionEmptyArt type="transactions" />}
+                        icon={search ? <SearchX /> : <Ban />}
+                        title={search ? "Sin resultados con los filtros aplicados" : "No hay egresos en el rango seleccionado"}
+                        description={search
+                          ? "Prueba con otra búsqueda para ver más egresos."
+                          : "Selecciona otro rango de fechas para consultar los egresos registrados."}
+                      />
                     </TableCell>
                   </TableRow>
                 ) : (

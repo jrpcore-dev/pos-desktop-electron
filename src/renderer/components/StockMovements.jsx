@@ -28,6 +28,7 @@ import {
 import { Skeleton } from "./ui/skeleton";
 import { StatCard } from "./ui/stat-card";
 import { EmptyState } from "./ui/empty-state";
+import { SectionEmptyArt } from "./ui/section-empty-art";
 import { HelpTip } from "./ui/help-tip";
 import { usePagination } from "../lib/usePagination";
 import PaginationBar from "./PaginationBar";
@@ -318,6 +319,7 @@ const StockMovements = () => {
             </div>
           ) : movements.length === 0 ? (
             <EmptyState
+              artwork={<SectionEmptyArt type="movements" />}
               className="py-12"
               icon={<ArrowLeftRight size={26} aria-hidden="true" />}
               title="Sin movimientos registrados"
@@ -515,6 +517,7 @@ const StockMovements = () => {
                   className="p-0"
                 >
                   <EmptyState
+                    artwork={<SectionEmptyArt type="movements" />}
                     icon={<ArrowLeftRight size={26} aria-hidden="true" />}
                     title="Sin movimientos registrados"
                     description="No hay entradas, salidas, ajustes ni devoluciones para los filtros seleccionados."

@@ -38,6 +38,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SectionEmptyArt } from "@/components/ui/section-empty-art";
 import {
   Sheet,
   SheetContent,
@@ -71,9 +72,24 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
-  Ban,
   X,
 } from "lucide-react";
+
+const ExpensesEmptyArt = () => (
+  <div className="vt-stage vt-empty expense-empty-art" aria-hidden="true">
+    <svg viewBox="0 0 146 106" fill="none" className="h-full w-full">
+      <g className="expense-empty-receipt" transform="rotate(-5 65 55)">
+        <path d="M28 16h64v78l-8-4-8 4-8-4-8 4-8-4-8 4-8-4-8 4V16Z" fill="#f8fafc" />
+        <path d="M39 31h41M39 39h31M39 57h40M39 65h25" stroke="#a8b9d0" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 3" />
+        <path d="M39 48h12" stroke="#6983a8" strokeWidth="3" strokeLinecap="round" />
+      </g>
+      <g className="expense-empty-coin">
+        <circle cx="106" cy="74" r="17" fill="#d9e7f6" stroke="#668bbd" strokeWidth="2" />
+        <path d="M99 74h14" stroke="#416a9f" strokeWidth="3" strokeLinecap="round" />
+      </g>
+    </svg>
+  </div>
+);
 import {
   mxToday,
   formatMXDate,
@@ -410,6 +426,7 @@ const UnitTooltip = ({ active, payload, label }) => {
 
 // Esquinas de las tarjetas de Reportes: sólo esta pantalla, --radius es global.
 const CARD_RADIUS = "rounded-[1.25rem]";
+const CHART_CARD = "rounded-xl border-border/70 bg-card shadow-sm";
 
 const rankBars = (rows, dataKey) => {
   const valueOf = (row) => Number(row[dataKey]) || 0;
@@ -535,9 +552,10 @@ const ChartsSection = React.memo(function ChartsSection({
   const expenseBreakdownTotal = expenseRows.reduce((total, row) => total + (Number(row.amount) || 0), 0);
 
   return (
-    <section className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2 dark:[--report-bar-runner-up:#537aa4]">
+    <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 dark:[--report-bar-runner-up:#537aa4]">
+      <>
       {/* Tendencia */}
-      <Card wash className={cn(CARD_RADIUS, "min-w-0 lg:col-span-2")}>
+      <Card wash className={cn(CHART_CARD, "min-w-0 lg:col-span-2")}>
         <CardHeader className="pb-0">
           <CardTitle className="text-[15px]">Tendencia de ventas</CardTitle>
           <CardDescription className="text-xs">
@@ -582,6 +600,7 @@ const ChartsSection = React.memo(function ChartsSection({
             </div>
           ) : (
             <EmptyState
+              compact
               icon={<Receipt className="h-6 w-6" />}
               title="Sin datos para mostrar"
               description="No hay ventas registradas en este período"
@@ -599,7 +618,7 @@ const ChartsSection = React.memo(function ChartsSection({
       </Card>
 
       {/* Ventas por hora del día */}
-      <Card wash className={cn(CARD_RADIUS, "min-w-0")}>
+      <Card wash className={cn(CHART_CARD, "min-w-0")}>
         <CardHeader className="pb-0">
           <CardTitle className="text-[15px]">Ventas por hora del día</CardTitle>
           <CardDescription className="text-xs">
@@ -675,7 +694,7 @@ const ChartsSection = React.memo(function ChartsSection({
       </Card>
 
       {/* Distribución por método */}
-      <Card wash className={cn(CARD_RADIUS, "min-w-0")}>
+      <Card wash className={cn(CHART_CARD, "min-w-0")}>
         <CardHeader className="pb-0">
           <CardTitle className="text-[15px]">Distribución por método de pago</CardTitle>
           <CardDescription className="text-xs">
@@ -747,6 +766,7 @@ const ChartsSection = React.memo(function ChartsSection({
             </>
           ) : (
             <EmptyState
+              compact
               icon={<CreditCard className="h-6 w-6" />}
               title="Sin datos"
               description="No hay ventas registradas en este período"
@@ -758,7 +778,7 @@ const ChartsSection = React.memo(function ChartsSection({
 
       {/* Comparativa Ingresos vs Gastos vs Ganancia · crece a la altura de
           Productos cuando éste muestra Movimiento (van lado a lado). */}
-      <Card wash className={cn(CARD_RADIUS, "flex min-w-0 flex-col")}>
+      <Card wash className={cn(CHART_CARD, "flex min-w-0 flex-col")}>
         <CardHeader className="pb-0">
           <CardTitle className="text-[15px]">Ingresos vs gastos vs ganancia</CardTitle>
           <CardDescription className="text-xs">
@@ -829,6 +849,7 @@ const ChartsSection = React.memo(function ChartsSection({
             </div>
           ) : (
             <EmptyState
+              compact
               icon={<Wallet className="h-6 w-6" />}
               title="Sin datos para mostrar"
               description="No hay ventas registradas en este período"
@@ -858,8 +879,10 @@ const ChartsSection = React.memo(function ChartsSection({
         </CardContent>
       </Card>
 
+      </>
+      <>
       {/* Productos: Más vendidos | Movimiento */}
-      <Card wash className={cn(CARD_RADIUS, "min-w-0")}>
+      <Card wash className={cn(CHART_CARD, "min-w-0")}>
         <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 pb-0">
           <div>
             <div className="flex items-center gap-2">
@@ -930,7 +953,7 @@ const ChartsSection = React.memo(function ChartsSection({
               </ResponsiveContainer>
             </div>
           ) : (
-            <EmptyState icon={<ShoppingCart className="h-6 w-6" />} title="Sin productos" description="No hay ventas en este periodo" />
+            <EmptyState compact artwork={<SectionEmptyArt type="products" />} title="Sin productos" description="No hay ventas en este periodo" />
           )}
           {prodView === "top" && !topLoading && productRanking.high.length > 0 && (
             <BarExtremes
@@ -946,7 +969,7 @@ const ChartsSection = React.memo(function ChartsSection({
       {/* Lista de compra sugerida (compacta) */}
       <PurchaseSuggestions className="min-w-0 lg:col-span-2" />
       {/* Unidades vendidas por categoría */}
-      <Card wash className={cn(CARD_RADIUS, "min-w-0")}>
+      <Card wash className={cn(CHART_CARD, "min-w-0")}>
         <CardHeader className="pb-0">
           <div className="flex items-center gap-2">
             <CardTitle className="text-[15px]">Unidades vendidas por categoría</CardTitle>
@@ -995,7 +1018,8 @@ const ChartsSection = React.memo(function ChartsSection({
             </div>
           ) : (
             <EmptyState
-              icon={<ShoppingCart className="h-6 w-6" />}
+              compact
+              artwork={<SectionEmptyArt type="categories" />}
               title="Sin categorías"
               description="Aún no hay ventas registradas"
             />
@@ -1011,7 +1035,8 @@ const ChartsSection = React.memo(function ChartsSection({
           )}
         </CardContent>
       </Card>
-      <Card wash className={cn(CARD_RADIUS, "flex min-w-0 flex-col overflow-hidden")}>
+      </>
+      <Card wash className={cn(CHART_CARD, "flex min-w-0 flex-col overflow-hidden")}>
         <CardHeader className="pb-0">
           <CardTitle className="text-[15px]">Gastos por tipo</CardTitle>
           <CardDescription className="text-xs">Importe y movimientos del periodo</CardDescription>
@@ -1070,12 +1095,13 @@ const ChartsSection = React.memo(function ChartsSection({
               </div>
             </>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
-              <Ban className="h-8 w-8 text-muted-foreground opacity-40" />
-              <p className="text-sm text-muted-foreground">
-                No hay gastos en este período
-              </p>
-            </div>
+            <EmptyState
+              compact
+              className="flex-1"
+              artwork={<ExpensesEmptyArt />}
+              title="No hay gastos en este período"
+              description="Los egresos registrados aparecerán aquí por tipo."
+            />
           )}
         </CardContent>
       </Card>
@@ -1920,9 +1946,12 @@ const Reports = () => {
   return (
     <TooltipProvider delayDuration={150}>
       <div className="vt-pilot animate-enter p-1">
+        <div className="mb-4 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
         <h1 className="sr-only">Reportes</h1>
         {/* ─── CABECERA ─────────────────────────────────────── */}
         <PageHeader
+          className="mb-0 border-b-0 px-4 py-3 sm:px-5"
+          actionsClassName="w-full justify-end"
           actions={
             <>
               {freshData && <FreshDataChip onClick={refreshNow} />}
@@ -1995,35 +2024,28 @@ const Reports = () => {
 
         {/* ─── RESUMEN EN LENGUAJE CLARO ─────────────────────── */}
         <h2 className="sr-only">Resumen del período</h2>
-        <section className="mb-4 rounded-lg border border-border bg-muted/40 px-4 py-3">
-          <p className="mb-1 text-xs font-medium text-muted-foreground">
-            Rendimiento del período{" "}
-            <span className="font-semibold tabular-nums text-foreground">
-              {startDate} → {endDate}
-            </span>
-          </p>
-          <p className="text-sm leading-relaxed text-foreground">
-            En este período vendiste{" "}
-            <span className="font-semibold tabular-nums">{fmtMoney(summary.salesTotal)}</span> en{" "}
-            <span className="font-semibold tabular-nums">{summary.salesCount}</span>             ventas{" "}
-            ({(() => {
-              const d = pctOf(summary.salesTotal, summary.prevSales);
-              return `${d >= 0 ? "+" : ""}${d.toFixed(0)}%`;
-            })()}{" "}
-            vs período anterior)
-            . Tu producto estrella fue{" "}
-            <span className="font-semibold">{bestProduct ? bestProduct.name : "—"}</span>
-            {bestProduct ? ` con ${fmtSold(bestProduct)}` : ""}, y tu hora pico es{" "}
-            <span className="font-semibold tabular-nums">
-              {summary.peakHour != null ? `${summary.peakHour}:00` : "—"}
-            </span>
-            .
-          </p>
-        </section>
+        <div className="space-y-4 bg-muted/20 p-3 sm:p-4">
+        {!loading && (summary.salesCount > 0 || summary.expensesCount > 0) && (
+          <section className="px-1 text-sm leading-relaxed text-muted-foreground">
+            {summary.salesCount > 0 && (
+              <p>
+                Vendiste <strong className="font-semibold text-foreground">{fmtMoney(summary.salesTotal)}</strong> en{" "}
+                <strong className="font-semibold text-foreground">{summary.salesCount} {summary.salesCount === 1 ? "venta" : "ventas"}</strong>
+                {summary.prevSales > 0 && (() => {
+                  const delta = pctOf(summary.salesTotal, summary.prevSales);
+                  return ` (${delta >= 0 ? "+" : ""}${delta.toFixed(0)}% vs. período anterior)`;
+                })()}.
+                {bestProduct && <> El más vendido fue <strong className="font-semibold text-foreground">{bestProduct.name}</strong> con {fmtSold(bestProduct)}.</>}
+                {summary.peakHour != null && <> La hora de mayor actividad fue a las <strong className="font-semibold text-foreground">{summary.peakHour}:00</strong>.</>}
+              </p>
+            )}
+            {summary.expensesCount > 0 && <p>Gastos del período <strong className="font-semibold text-foreground">{fmtMoney(summary.expensesTotal)}</strong> en {summary.expensesCount} {summary.expensesCount === 1 ? "movimiento" : "movimientos"}.</p>}
+          </section>
+        )}
 
         {/* ─── KPIs ─────────────────────────────────────────── */}
         <h2 className="sr-only">Indicadores clave</h2>
-        <section className="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             className={CARD_RADIUS}
             hero
@@ -2073,7 +2095,7 @@ const Reports = () => {
           />
         </section>
 
-        <section className="mb-5 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             className={CARD_RADIUS}
             size="sm"
@@ -2135,8 +2157,12 @@ const Reports = () => {
           />
         </section>
 
+        </div>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border border-border/70 bg-card p-3 shadow-sm sm:p-4">
         {/* ─── CONTROLES DE GRÁFICAS ────────────────────────── */}
-        <section className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <section className="flex flex-wrap items-center justify-between gap-2">
           <Tabs
             value={chartMode}
             onValueChange={(v) => {
@@ -2187,6 +2213,7 @@ const Reports = () => {
           deviceFilter={deviceFilter}
           prevLabel={prevLabel}
         />
+        </div>
 
 
         {/* ─── CALENDARIO (SHEET FLOTANTE) ───────────────────── */}
@@ -2197,7 +2224,7 @@ const Reports = () => {
             if (!v) setSelectedDay(null);
           }}
         >
-          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
             <SheetBrandHeader
               icon={<CalendarDays />}
               title={<>Calendario de inspección</>}

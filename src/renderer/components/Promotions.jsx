@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 import { EmptyState } from "./ui/empty-state";
+import { SectionEmptyArt } from "./ui/section-empty-art";
 import { HelpTip } from "./ui/help-tip";
 import { Input } from "./ui/input";
 import { Kbd } from "./ui/kbd";
@@ -803,6 +804,7 @@ const Promotions = () => {
     return (
       <div className="p-6">
         <EmptyState
+          artwork={<SectionEmptyArt type="promotions" />}
           icon={<BadgePercent size={26} aria-hidden="true" />}
           title="Promociones avanzadas está apagado"
           description="Actívalo en Configuración → Funciones para crear promos por categoría, marca y paquetes."
@@ -874,6 +876,7 @@ const Promotions = () => {
         <TabsContent key={`products-${ready}`} value="products" className="vt-reveal m-0 space-y-2 p-3 sm:p-4">
           {!ready ? null : productPromos.length === 0 ? (
             <EmptyState
+              artwork={<SectionEmptyArt type="promotions" />}
               icon={<Tag size={26} aria-hidden="true" />}
               title="Ningún producto tiene promoción"
               description="Las promos de un producto (%, precio fijo, mayoreo, combos, 2×1) se configuran al editarlo."
@@ -907,6 +910,7 @@ const Promotions = () => {
         <TabsContent key={`groups-${ready}`} value="groups" className="vt-reveal m-0 space-y-2 p-3 sm:p-4">
           {!ready ? null : groups.length === 0 ? (
             <EmptyState
+              artwork={<SectionEmptyArt type="promotions" />}
               icon={<BadgePercent size={26} aria-hidden="true" />}
               title="Sin promos por categoría o marca"
               description="Ej. −15% en toda la limpieza o −10% en la marca Bimbo, con vigencia."
@@ -950,6 +954,7 @@ const Promotions = () => {
         <TabsContent key={`bundles-${ready}`} value="bundles" className="vt-reveal m-0 space-y-2 p-3 sm:p-4">
           {!ready ? null : bundles.length === 0 ? (
             <EmptyState
+              artwork={<SectionEmptyArt type="promotions" />}
               icon={<Package size={26} aria-hidden="true" />}
               title="Sin paquetes"
               description="Ej. Torta + refresco por $50. La caja lo arma sola cuando están todos los productos."

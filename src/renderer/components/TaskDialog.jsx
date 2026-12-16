@@ -240,6 +240,7 @@ const TaskDialog = memo(({ open, onClose, onTasksChange }) => {
             <div className="mb-1.5 max-h-[220px] space-y-0.5 overflow-y-auto pr-1">
               {tasks.length === 0 ? (
                 <EmptyState
+                  compact
                   className="py-6"
                   icon={<ClipboardList size={26} />}
                   title="Sin tareas"

@@ -107,7 +107,7 @@ const TiersSheet = ({ open, onClose, isAdmin, onChanged }) => {
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" className="flex flex-col gap-0 p-0 sm:max-w-md">
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
         <SheetBrandHeader
           icon={<Layers />}
           title={<>{selected ? `Precios de ${selected.name}` : "Niveles de precio"}</>}
