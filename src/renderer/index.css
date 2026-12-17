@@ -6,91 +6,75 @@
    clases dark: se desfasan del botón de tema. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Vendia: tinta para navegación, azul para selección y acciones. */
 .app-sidebar {
-  --sidebar: 201 76% 15%;
-  --foreground: 205 40% 97%;
-  --muted-foreground: 204 27% 89%;
-  --border: 201 26% 33%;
-  --background: 201 76% 15%;
-  --brand: 194 65% 78%;
+  --sidebar: 222 39% 13%;
+  --foreground: 216 35% 96%;
+  --muted-foreground: 217 19% 70%;
+  --border: 220 24% 24%;
+  --background: 222 39% 13%;
+  --brand: 217 91% 70%;
   --chart-2: var(--brand);
   --ring: var(--brand);
   --success: 157 62% 66%;
-  --app-sidebar-top: #102d42;
-  --app-sidebar-bottom: #195876;
   color: hsl(var(--foreground));
-  box-shadow: 6px 0 18px -12px rgb(7 45 68 / 0.45);
-  background-image: linear-gradient(165deg in oklab, var(--app-sidebar-top), 62%, var(--app-sidebar-bottom));
+  background: hsl(var(--sidebar));
+  box-shadow: none;
 }
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .app-sidebar .nav-item-in:hover .sidebar-nav-icon {
-    rotate: -8deg;
-  }
-}
-
+.app-sidebar .sidebar-nav-icon { color: hsl(var(--muted-foreground)); }
 .app-sidebar :is(.nav-item-in, .sidebar-settings-button)[aria-current="page"] {
-  border-radius: 4px;
-  background: linear-gradient(145deg, rgb(220 241 249 / 0.14), rgb(220 241 249 / 0.075));
-}
-
-.app-sidebar .sidebar-nav-icon {
-  color: #9db1c2;
-}
-
-.app-sidebar [aria-current="page"] .sidebar-nav-icon {
+  border-radius: 8px;
+  background: hsl(217 90% 65% / 0.16);
   color: hsl(var(--foreground));
 }
-
-.app-sidebar :is(.nav-item-in, .sidebar-settings-button)[aria-current="page"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid transparent;
-  border-top-color: rgb(233 248 255 / 0.70);
-  border-left-color: rgb(233 248 255 / 0.70);
-  border-radius: inherit;
-  mask-image: radial-gradient(ellipse 70% 110% at top left, black 5%, transparent 80%);
-  pointer-events: none;
-}
-
-.app-sidebar .sidebar-nav-indicator {
-  display: none;
-}
-
+.app-sidebar [aria-current="page"] .sidebar-nav-icon { color: #8bb6ff; }
+.app-sidebar .sidebar-nav-indicator { display: block; background: #8bb6ff; }
 .app-sidebar :is(.nav-item-in, .sidebar-settings-button)[aria-current="page"]:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: -2px;
 }
+.app-sidebar .sidebar-cash-badge { background: hsl(157 55% 65% / 0.12); color: #a6e7c5; box-shadow: none; }
+.app-sidebar :is(.sidebar-stock-badge, .sidebar-stock-count) { background: #ffd5d5; color: #761e2d; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.app-sidebar .sidebar-cash-dot { background: #a6e7c5; }
+.dark .app-sidebar { --sidebar: 222 40% 9%; --background: 222 40% 9%; }
 
-.app-sidebar :is(.sidebar-cash-badge, .sidebar-stock-badge, .sidebar-stock-count) {
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+/* La identidad de la terminal se limita a su propia superficie. */
+.vendia-terminal { --ring: 218 45% 30%; --terminal-blue: 218 45% 28%; }
+.dark .vendia-terminal { --ring: 217 91% 70%; --terminal-blue: 217 91% 70%; }
+.vendia-terminal .quick-product:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -3px; }
+.vendia-terminal .quick-product-card {
+  background: linear-gradient(145deg, hsl(var(--card)) 62%, hsl(var(--terminal-blue) / 0.045));
+  box-shadow: 0 2px 3px rgb(15 23 42 / 0.04), 0 5px 12px -7px rgb(15 23 42 / 0.16);
 }
-
-.app-sidebar :is(.sidebar-cash-badge, .sidebar-stock-badge) {
-  font-size: 0.8125rem;
-  line-height: 1.1;
+.vendia-terminal .quick-product-card:hover {
+  border-color: hsl(var(--terminal-blue) / 0.65);
+  box-shadow: 0 2px 4px rgb(15 23 42 / 0.05), 0 6px 16px -7px rgb(15 23 42 / 0.22);
 }
-
-.app-sidebar .sidebar-cash-badge {
-  background: #b4efd0;
-  color: #12432d;
+.vendia-terminal .quick-product-card:focus-within { border-color: hsl(var(--terminal-blue)); }
+.vendia-terminal .quick-product-add {
+  background: hsl(var(--terminal-blue) / 0.09);
+  color: hsl(var(--terminal-blue));
+  box-shadow: none;
 }
-
-.app-sidebar :is(.sidebar-stock-badge, .sidebar-stock-count) {
-  background: #ffd5d5;
-  color: #761e2d;
+.dark .vendia-terminal .quick-product-add {
+  background: hsl(var(--terminal-blue) / 0.16);
+  color: hsl(var(--terminal-blue));
+  box-shadow: none;
 }
-
-.app-sidebar .sidebar-cash-dot {
-  width: 0.625rem;
-  height: 0.625rem;
-  background: #b4efd0;
+.vendia-terminal .terminal-charge { background: hsl(var(--terminal-blue)); color: white; }
+.dark .vendia-terminal .terminal-charge { color: #101b30; }
+.vendia-terminal .terminal-charge:hover { filter: brightness(1.06); }
+.vendia-terminal .terminal-charge:disabled { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); filter: none; }
+.terminal-scan-bar {
+  background: linear-gradient(90deg, transparent, hsl(var(--primary)), transparent);
+  animation: terminal-scan 2s ease-in-out infinite;
 }
-
-.dark .app-sidebar {
-  --app-sidebar-top: #12364b;
-  --app-sidebar-bottom: #0d192b;
+@keyframes terminal-scan {
+  0%, 100% { transform: translateX(-100%); }
+  50% { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-scan-bar { animation: none; transform: translateX(75%); }
 }
 
 .app-workspace {

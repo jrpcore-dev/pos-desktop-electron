@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useDbChanges } from "../lib/useDbChanges";
-import { Flame, PackagePlus, Zap, Plus, X } from "lucide-react";
+import { PackagePlus, Zap, Plus, X, SlidersHorizontal, GripVertical, Pin } from "lucide-react";
 
 import { Skeleton } from "./ui/skeleton";
 import { Input } from "./ui/input";
@@ -13,10 +13,11 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 import { cn } from "@/lib/utils";
-import { Badge } from "./ui/badge";
+
 import { Button } from "./ui/button";
-import { Hint } from "./ui/hint";
 import { InitialsAvatar } from "./ui/initials-avatar";
+
+
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { fmtMoney } from "@/utils/format";
 import { isContainerUnit, unitLabels } from "../utils/unitLabels";
@@ -24,11 +25,10 @@ import { promoInfo } from "../utils/cartMath";
 import { mxToday } from "../utils/dateUtils";
 
 const GRID_CLS = {
-  compact: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-3",
-  default: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4",
+  compact: "grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))]",
+  default: "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]",
 };
 
-const DARK_PRODUCT_SURFACE = "dark:border-[#34485d] dark:bg-[#202d3c]";
 
 const STORAGE_KEY = "quickAccessIds";
 const TAB_STORAGE_KEY = "quickAccessTab";
@@ -54,25 +54,19 @@ const readHiddenTop = () => {
 };
 
 const TABS = [
-  { id: "top", label: "Más vendidos" },
   { id: "pinned", label: "Fijados" },
-  { id: "all", label: "Todos" },
+  { id: "top", label: "Más vendidos" },
 ];
 
-const EMPTY_TEXT = {
-  top: "Aquí aparecerán tus productos más vendidos",
-  pinned: "Agrega productos con el botón Agregar para tenerlos a la mano",
-  all: "Agrega productos con el botón Agregar para tenerlos a la mano",
-};
 
 // El grid se desmonta en cada búsqueda: la pestaña se guarda para que
 // siga en la misma después de escanear.
 const readTab = () => {
   try {
     const saved = localStorage.getItem(TAB_STORAGE_KEY);
-    return TABS.some((t) => t.id === saved) ? saved : "top";
+    return TABS.some((t) => t.id === saved) ? saved : "pinned";
   } catch {
-    return "top";
+    return "pinned";
   }
 };
 
@@ -104,9 +98,7 @@ const writeFavorites = (ids) => {
 };
 
 /**
- * Grid de productos rápidos con tres pestañas: Más vendidos (automáticos),
- * Fijados (los que el usuario agrega, en localStorage por caja) y Todos (ambos;
- * un producto que es top y además fijado sale una sola vez, marcado "Top").
+ * Accesos fijos ordenables por caja y productos más vendidos automáticos.
  */
 const QuickProductsGrid = React.memo(
   ({ onAddProduct, onOpenServicios, compact = false }) => {
@@ -115,6 +107,9 @@ const QuickProductsGrid = React.memo(
     const [hiddenTop, setHiddenTop] = useState(readHiddenTop);
     const [tab, setTab] = useState(readTab);
     const [pickerOpen, setPickerOpen] = useState(false);
+    const [customizing, setCustomizing] = useState(false);
+    const [draggingId, setDraggingId] = useState(null);
+    const [dropTargetId, setDropTargetId] = useState(null);
     const [query, setQuery] = useState("");
     const [results, setResults] = useState([]);
     const [pickerIdx, setPickerIdx] = useState(-1);
@@ -135,6 +130,56 @@ const QuickProductsGrid = React.memo(
       const next = favorites.filter((v) => v !== id);
       setFavorites(next);
       writeFavorites(next);
+    };
+
+    const moveFavorite = (id, direction) => {
+      const index = favorites.indexOf(id);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= favorites.length) return;
+      const next = [...favorites];
+      [next[index], next[target]] = [next[target], next[index]];
+      setFavorites(next);
+      writeFavorites(next);
+    };
+
+    const dropFavorite = (targetId) => {
+      if (draggingId === null || draggingId === targetId) return;
+      const next = [...favorites];
+      const from = next.indexOf(draggingId);
+      const to = next.indexOf(targetId);
+      if (from < 0 || to < 0) return;
+      next.splice(from, 1);
+      next.splice(to, 0, draggingId);
+      setFavorites(next);
+      writeFavorites(next);
+      setDraggingId(null);
+      setDropTargetId(null);
+    };
+
+    const navigateProducts = (e) => {
+      const button = e.target.closest('[data-quick-product]');
+      if (!button) return;
+      if (customizing && tab === "pinned" && e.altKey && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        moveFavorite(Number(button.dataset.quickProduct), e.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        document.getElementById("barcode-input")?.focus();
+        return;
+      }
+      if (["Enter", " "].includes(e.key)) { e.stopPropagation(); return; }
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const buttons = [...e.currentTarget.querySelectorAll('[data-quick-product]')];
+      const index = buttons.indexOf(button);
+      const columns = getComputedStyle(e.currentTarget).gridTemplateColumns.split(" ").length;
+      const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[e.key] || 0;
+      const next = e.key === "Home" ? 0 : e.key === "End" ? buttons.length - 1 : Math.max(0, Math.min(buttons.length - 1, index + delta));
+      buttons[next]?.focus();
     };
 
     const removeTop = (id) => {
@@ -242,182 +287,99 @@ const QuickProductsGrid = React.memo(
     };
 
     const top = (products?.top || []).filter((p) => !hiddenTop.ids.includes(p.id));
-    const topIds = new Set(top.map((p) => p.id));
+
     const pinned = products?.pinned || [];
     const groups = {
       top,
       pinned,
-      all: [...top, ...pinned.filter((p) => !topIds.has(p.id))],
+
     };
     const visible = groups[tab];
 
     return (
-      <div className="flex flex-col items-center px-4 pb-2 pt-1">
-        <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2">
-          <Tabs value={tab} onValueChange={changeTab}>
-            <TabsList aria-label="Productos rápidos" className="dark:border-0 dark:bg-[#223144] dark:text-slate-300">
-              {TABS.map((t) => (
-                <TabsTrigger key={t.id} value={t.id} className="font-semibold">
-                  {t.label}
-                  {products !== null && (
-                    <span className="text-xs tabular-nums opacity-70">
-                      {groups[t.id].length}
-                    </span>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          <div className="flex items-center justify-end gap-1.5">
-            <Hint label="Fijar producto a accesos rápidos">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPickerOpen(true)}
-                className="h-9"
-              >
-                <Plus aria-hidden="true" />
-                Agregar
-              </Button>
-            </Hint>
-            {onOpenServicios && (
-              <Hint label="Recargas y pagos de servicios">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={onOpenServicios}
-                  className="h-9 shadow-md"
-                >
-                  <Zap aria-hidden="true" />
-                  Servicios
-                </Button>
-              </Hint>
-            )}
+      <div className="flex flex-col px-2 pb-3 pt-2 sm:px-3" onKeyDown={e => {
+        if (e.key === "Tab") e.stopPropagation();
+      }}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold">Accesos rápidos</h3>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button type="button" variant="outline" size="sm" className={cn("h-9", customizing && "border-primary/30 bg-primary/5")} aria-pressed={customizing} onClick={() => setCustomizing(v => !v)}>
+              <SlidersHorizontal aria-hidden />{customizing ? "Listo" : "Personalizar"}
+            </Button>
+            {onOpenServicios && <Button type="button" size="sm" className="bg-primary text-primary-foreground shadow-sm" onClick={onOpenServicios}><Zap aria-hidden />Servicios</Button>}
           </div>
         </div>
-
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <Tabs value={tab} onValueChange={changeTab}>
+            <TabsList aria-label="Productos rápidos">
+              {TABS.map(t => <TabsTrigger key={t.id} value={t.id}>{t.label}<span className="text-[11px] tabular-nums opacity-60">{groups[t.id].length}</span></TabsTrigger>)}
+            </TabsList>
+          </Tabs>
+          {(customizing || tab === "pinned") && <Button type="button" variant="ghost" size="sm" onClick={() => setPickerOpen(true)}><Plus aria-hidden />Fijar producto</Button>}
+        </div>
+        {customizing && <p className="mb-3 text-xs text-muted-foreground">{tab === "pinned" ? "Arrastra las tarjetas para ordenarlas. Con teclado, usa Alt + ← →." : "Oculta productos de Más vendidos durante esta semana."}</p>}
         {products === null ? (
           <div className={cn("grid w-full gap-2.5", GRID_CLS[compact ? "compact" : "default"])}>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className={cn("flex h-[6.5rem] items-center gap-3 rounded-xl border border-border bg-card p-2.5", DARK_PRODUCT_SURFACE)}>
-                <Skeleton className="size-[4.25rem] shrink-0 rounded-lg" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3 w-4/5" />
-                  <Skeleton className="h-4 w-1/2" />
-                </div>
-              </div>
-            ))}
+            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-28 rounded-xl border border-border/70 p-4"><Skeleton className="mb-3 h-4 w-4/5" /><Skeleton className="h-5 w-1/2" /></div>)}
           </div>
         ) : visible.length === 0 ? (
-          <p className="py-8 text-xs text-muted-foreground">
-            {EMPTY_TEXT[tab]}
-          </p>
+          <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border px-5 py-8 text-center">
+            <Pin size={24} strokeWidth={1.5} className="mb-3 text-muted-foreground" aria-hidden />
+            <p className="text-sm font-semibold">{tab === "pinned" ? "Deja tus favoritos a la mano" : "Tus más vendidos aparecerán aquí"}</p>
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">{tab === "pinned" ? "Fija los productos que buscas seguido. Conservarán el orden que elijas en esta caja." : "Se actualizan con las ventas registradas. También puedes fijar tus propios accesos."}</p>
+            <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => setPickerOpen(true)}><Plus aria-hidden />Fijar producto</Button>
+          </div>
         ) : (
-          <div className={cn("grid w-full gap-2.5", GRID_CLS[compact ? "compact" : "default"])}>
+          <div className={cn("grid w-full gap-2.5", GRID_CLS[compact ? "compact" : "default"])} onKeyDown={navigateProducts}>
             {visible.map((p) => {
-              const canRemove = tab === "pinned" || p.isTop;
-              const removeLabel = tab === "pinned"
-                ? "Quitar de accesos rápidos"
-                : "Quitar de Más vendidos esta semana";
               const promo = promoInfo(p, 1);
-              const finalPrice = promo.unit;
-              const hasPromo = promo.applied || (p.discount_percent || 0) > 0;
-              const out = p.stock > 0 && p.stock <= 2;
+              const hasPromo = Number(p.price) - Number(promo.unit) > 0.005;
+              const savingPercent = hasPromo ? Math.round((1 - promo.unit / p.price) * 100) : 0;
               const unitLabel = isContainerUnit(p.sale_unit) ? unitLabels(p.sale_unit)?.badge || "c/u" : p.sale_unit === "weight" ? "kg" : "c/u";
               return (
-                <div
-                  key={p.id}
-                  onClick={() => onAddProduct(p)}
-                  className={cn(
-                    "group relative flex h-[6.5rem] w-full cursor-pointer select-none items-center gap-3 overflow-hidden rounded-xl border border-border/70 bg-card p-2.5 text-left shadow-[0_3px_6px_-2px_rgba(0,0,0,0.20)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md active:translate-y-0 active:scale-[0.985] active:shadow-sm",
-                    DARK_PRODUCT_SURFACE,
-                    "dark:hover:border-[#5790ab] dark:hover:bg-[#27384a]",
-                  )}
-                >
-                  {/* Foto del producto; sin foto, iniciales con la paleta de marca. */}
-                  <div className="relative shrink-0">
-                  {p.image_path ? (
-                    <img
-                      src={p.image_path}
-                      alt=""
-                      className="size-[4.25rem] shrink-0 rounded-lg border border-border/60 bg-muted object-cover"
-                    />
-                  ) : (
-                    <InitialsAvatar
-                      id={p.id}
-                      name={p.name}
-                      className="size-[4.25rem] rounded-lg text-base"
-                    />
-                  )}
-                  {tab === "all" && p.isTop && (
-                    <Badge
-                      variant="warning"
-                      className="pointer-events-none absolute left-0.5 top-0.5 border-card/80 px-1.5 py-0 font-bold leading-4 shadow-sm"
-                    >
-                      <Flame aria-hidden="true" />
-                      Top
-                    </Badge>
-                  )}
-                  </div>
-                  <div className="flex h-full min-w-0 flex-1 flex-col justify-between py-0.5">
-                    <span
-                      className={cn(
-                        "line-clamp-2 text-sm font-semibold leading-tight text-foreground",
-                        canRemove && "pr-5",
-                      )}
-                    >
-                      {p.name}
+                <div key={p.id}
+                  draggable={customizing && tab === "pinned"}
+                  onDragStart={e => {
+                    if (!customizing || tab !== "pinned") { e.preventDefault(); return; }
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", String(p.id));
+                    setDraggingId(p.id);
+                  }}
+                  onDragOver={e => {
+                    if (draggingId === null || !customizing || tab !== "pinned") return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    setDropTargetId(p.id);
+                  }}
+                  onDrop={e => { e.preventDefault(); dropFavorite(p.id); }}
+                  onDragEnd={() => { setDraggingId(null); setDropTargetId(null); }}
+                  className={cn("quick-product-card flex flex-col overflow-hidden rounded-xl border border-border/80 transition-[border-color,box-shadow,opacity]", customizing && tab === "pinned" && "cursor-grab active:cursor-grabbing", draggingId === p.id && "opacity-40", dropTargetId === p.id && draggingId !== p.id && "ring-2 ring-ring ring-offset-2 ring-offset-background")}>
+                  <button type="button" data-quick-product={p.id} aria-label={customizing ? "Personalizar " + p.name : "Agregar " + p.name} onClick={() => { if (!customizing) onAddProduct(p); }} className={cn("quick-product relative flex min-h-32 w-full flex-1 flex-col gap-3 p-3 text-left transition-colors", customizing ? "cursor-grab" : "cursor-pointer hover:bg-muted/25 active:bg-muted/60")}>
+                    <span className="flex w-full items-start gap-2.5">
+                      {p.image_path ? <img draggable={false} src={p.image_path} alt="" className="size-10 shrink-0 rounded-lg border border-border/40 bg-card object-contain" /> : <InitialsAvatar id={p.id} name={p.name} className="size-10 shrink-0 rounded-lg text-sm" />}
+                      <span className="line-clamp-3 min-w-0 self-center text-sm font-semibold leading-[18px] text-foreground">{p.name}</span>
                     </span>
-                    <div className="min-w-0">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-lg font-bold leading-none text-foreground tabular-nums">
-                          {fmtMoney(finalPrice)}
-                        </span>
-                        {hasPromo && (
-                          <span className="text-xs leading-none text-muted-foreground line-through tabular-nums">
-                            {fmtMoney(p.price)}
-                          </span>
-                        )}
-                        <span className="text-[11px] leading-none text-muted-foreground">{unitLabel}</span>
-                      </div>
-                      {((p.discount_percent || 0) > 0 && !promo.applied) || out ? (
-                        <div className="mt-1 flex gap-1">
-                          {(p.discount_percent || 0) > 0 && !promo.applied && (
-                            <Badge variant="soft-destructive" className="px-1.5 py-0">
-                              -{p.discount_percent}%
-                            </Badge>
-                          )}
-                          {out && (
-                            <Badge variant="soft-warning" className="px-1.5 py-0">
-                              Quedan {p.stock}
-                            </Badge>
-                          )}
-                        </div>
-                      ) : null}
+                    <span className="mt-auto flex w-full flex-col gap-1.5 pr-10">
+                      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="text-xl font-bold leading-6 tracking-tight tabular-nums">{fmtMoney(promo.unit)}</span>
+                        {hasPromo && <span className="text-xs tabular-nums text-muted-foreground"><span className="sr-only">Antes </span><s>{fmtMoney(p.price)}</s></span>}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4">
+                        <span className="text-muted-foreground">{unitLabel === "c/u" ? "por pieza" : "por " + unitLabel}</span>
+                        {savingPercent > 0 && <span className="rounded bg-success/10 px-1.5 font-semibold text-success">−{savingPercent}%</span>}
+                        {p.stock > 0 && p.stock <= 2 && <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-400/10 dark:text-amber-200"><span className="size-1 rounded-full bg-current" aria-hidden />Quedan {p.stock}{p.sale_unit === "weight" ? " kg" : ""}</span>}
+                      </span>
+                    </span>
+                    {!customizing && <span className="quick-product-add absolute bottom-3 right-3 flex size-8 items-center justify-center rounded-lg" aria-hidden><Plus size={18} /></span>}
+                  </button>
+                  {customizing && <div className="flex items-center justify-between border-t border-border/70 bg-muted/30 px-2 py-1">
+                    <div className="flex gap-1">
+                      {tab === "pinned" && <span className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground"><GripVertical size={15} aria-hidden />Arrastrar</span>}
                     </div>
-                  </div>
-                  {canRemove && (
-                  <Hint label={removeLabel}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        if (tab === "pinned") {
-                          removeFavorite(e, p.id);
-                        } else {
-                          e.stopPropagation();
-                          document.getElementById("barcode-input")?.focus();
-                          removeTop(p.id);
-                        }
-                      }}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      aria-label={`${removeLabel}: ${p.name}`}
-                      className="absolute right-1.5 top-1.5 z-30 inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100"
-                    >
-                      <X size={14} />
-                    </button>
-                  </Hint>
-                  )}
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={"Quitar " + p.name} onClick={e => tab === "pinned" ? removeFavorite(e, p.id) : removeTop(p.id)}><X aria-hidden /></Button>
+                  </div>}
                 </div>
               );
             })}

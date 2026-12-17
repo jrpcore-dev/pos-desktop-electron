@@ -7,13 +7,10 @@ import { Button } from "./ui/button";
 import { Hint } from "./ui/hint";
 import { TooltipProvider } from "./ui/tooltip";
 
-const cartLine = (it) => it.price * (it.quantity || 1);
-
 /**
- * Barra de ventas (h-16) sobre el panel del carrito.
- * - Rótulo "VENTAS" al inicio de la tira.
- * - La pestaña activa se eleva y tiene sombra.
- * - Contador y subtotal junto al folio (tabular-nums).
+ * Barra compacta de ventas abiertas, integrada en la terminal.
+ * - Venta activa señalada con una línea inferior.
+ * - Los importes provienen del cálculo de la terminal.
  * - "Nueva" junto a la última pestaña y fuera del área desplazable.
  * - Scroll: la rueda del ratón se convierte a eje X y el borde derecho se
  *   funde mientras haya pestañas fuera de vista (la barra se oculta a propósito).
@@ -22,7 +19,7 @@ const cartLine = (it) => it.price * (it.quantity || 1);
  *   en la captura del código de barras).
  */
 export const CartTabs = React.memo(
-  ({ carts, activeIndex, onNewSale, onSwitch, onCancel }) => {
+  ({ carts, totals, activeIndex, onNewSale, onSwitch, onCancel }) => {
     const stripRef = React.useRef(null);
     const [canScrollRight, setCanScrollRight] = React.useState(false);
 
@@ -62,16 +59,9 @@ export const CartTabs = React.memo(
 
     return (
       <TooltipProvider delayDuration={300}>
-        <div className="flex h-16 shrink-0 items-center gap-2 border-b border-border bg-muted/30 px-3">
-          {/* Rótulo tipo serigrafía de panel: da contexto sin ocupar el strip. */}
-          <span
-            aria-hidden="true"
-            className="shrink-0 select-none text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
-          >
-            Ventas
-          </span>
-
-          {/* El espacio interior deja visibles las sombras dentro del área desplazable. */}
+        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border/65 bg-card px-3" onKeyDown={e => {
+          if (e.key === "Tab") e.stopPropagation();
+        }}>
           <div
             ref={stripRef}
             role="tablist"
@@ -79,28 +69,35 @@ export const CartTabs = React.memo(
             onScroll={syncScrollHint}
             onWheel={handleWheel}
             className={cn(
-              "no-scrollbar flex min-w-0 flex-[0_1_auto] select-none items-center gap-1.5 overflow-x-auto px-1 py-2",
+              "no-scrollbar flex h-full min-w-0 flex-[0_1_auto] select-none items-stretch gap-1 overflow-x-auto",
               canScrollRight &&
                 "[mask-image:linear-gradient(to_right,#000_calc(100%_-_32px),transparent)] [-webkit-mask-image:linear-gradient(to_right,#000_calc(100%_-_32px),transparent)]",
             )}
           >
             {carts.map((cart, index) => {
               const count = cart.items.length;
-              const subtotal = cart.items.reduce(
-                (s, it) => s + cartLine(it),
-                0,
-              );
+              const total = totals[index];
               const active = index === activeIndex;
               const saleLabel = `Venta #${cart.folio ?? index + 1}`;
 
               return (
-                <Hint key={cart.id} label={`${saleLabel} · ${fmtMoney(subtotal)}`}>
+                <Hint key={cart.id} label={count > 0 ? `${count} ${count === 1 ? "producto" : "productos"} · Total ${fmtMoney(total)}` : "Sin productos"}>
                   <div
                     role="tab"
                     tabIndex={0}
                     aria-selected={active}
                     onClick={() => onSwitch(index)}
                     onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+                      if (keys.includes(e.key)) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const next = e.key === "Home" ? 0 : e.key === "End" ? carts.length - 1 : (index + (e.key === "ArrowRight" ? 1 : -1) + carts.length) % carts.length;
+                        onSwitch(next);
+                        stripRef.current?.querySelectorAll('[role="tab"]')[next]?.focus();
+                        return;
+                      }
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
                         e.stopPropagation();
@@ -108,40 +105,19 @@ export const CartTabs = React.memo(
                       }
                     }}
                     className={cn(
-                      "group flex h-11 min-w-[148px] max-w-[248px] shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3 text-base transition-[translate,background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      "group relative flex max-w-[288px] shrink-0 cursor-pointer items-center gap-3 px-3 text-sm transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                       active
-                        ? "-translate-y-1 bg-[#e0e7ef] font-semibold text-foreground shadow-[0_5px_10px_-4px_rgba(7,45,68,0.34)] dark:bg-[#2b3b4a] dark:shadow-[0_5px_10px_-4px_rgba(0,0,0,0.52)]"
-                        : "bg-transparent font-medium text-muted-foreground hover:bg-background/70 hover:text-foreground",
+                        ? "font-semibold text-foreground"
+                        : "font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground",
                     )}
                   >
-                    <ShoppingCart
-                      size={14}
-                      aria-hidden
-                      className={cn(
-                        "shrink-0 transition-colors duration-150",
-                        active ? "text-primary" : "text-muted-foreground",
-                      )}
-                    />
+                    <span aria-hidden="true" className={cn("pointer-events-none absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-[hsl(var(--terminal-blue))] transition-opacity duration-150 motion-reduce:transition-none", active ? "opacity-100" : "opacity-0")} />
+                    <ShoppingCart size={14} aria-hidden className={cn("shrink-0 transition-colors duration-150 motion-reduce:transition-none", active ? "text-[hsl(var(--terminal-blue))]" : "text-muted-foreground")} />
                     <span className="truncate leading-tight">{saleLabel}</span>
-                    {count > 0 && (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-none text-primary-foreground"
-                        >
-                          {count}
-                        </span>
-                        <span className="sr-only">{count} productos</span>
-                      </>
-                    )}
-                    <span
-                      className={cn(
-                        "shrink-0 text-xs font-semibold leading-tight tabular-nums",
-                        active ? "text-foreground" : "text-muted-foreground",
-                      )}
-                    >
-                      {fmtMoney(subtotal)}
-                    </span>
+                    {count > 0 && <>
+                      <span className="sr-only">{count} productos</span>
+                      <span className={cn("ml-1 shrink-0 text-sm font-semibold leading-tight tabular-nums", active ? "text-foreground" : "text-muted-foreground")}>{fmtMoney(total)}</span>
+                    </>}
                     {carts.length > 1 && (
                       <Hint label="Cancelar venta">
                         <button
@@ -152,7 +128,7 @@ export const CartTabs = React.memo(
                             onCancel(index);
                           }}
                           className={cn(
-                            "ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-all duration-150 motion-reduce:transition-none hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-all duration-150 motion-reduce:transition-none hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             !active &&
                               "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-visible:opacity-100",
                           )}
@@ -170,11 +146,12 @@ export const CartTabs = React.memo(
           <Hint label="Nueva venta rápida">
             <Button
               type="button"
+              variant="ghost"
               onClick={onNewSale}
-              className="h-10 shrink-0 -translate-y-0.5 gap-1.5 rounded-xl px-2.5 text-sm font-semibold shadow-[0_1px_0_rgba(0,0,0,0.12),0_3px_7px_rgba(0,0,0,0.18)] transition-all hover:-translate-y-1 hover:shadow-[0_4px_8px_rgba(0,0,0,0.22)] active:translate-y-0 active:shadow-sm motion-reduce:transition-none"
+              className="h-8 shrink-0 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
-              <Plus aria-hidden="true" />
-              Nueva
+              <Plus aria-hidden="true" className="translate-y-px" />
+              Nueva venta
             </Button>
           </Hint>
         </div>

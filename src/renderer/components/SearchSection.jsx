@@ -69,6 +69,7 @@ const SearchSection =
     suggestionListRef,
     onSuggestionClick,
     onAddProduct,
+    hasCartItems = false,
   }) => {
     const showGrid = barcode === "";
     const query = String(barcode || "").replace(/^\d+\*/, "").trim();
@@ -80,33 +81,13 @@ const SearchSection =
       <div className="flex h-full w-full min-w-0 flex-1 flex-col">
         <div className="flex flex-1 flex-col overflow-hidden pt-1.5">
           <div className="flex shrink-0 flex-col gap-3 p-3 sm:p-4">
-            {showGrid && (
+            {showGrid && !hasCartItems && (
               <div className="mb-1 text-center">
-                <ScanBarcode
-                  size={52}
-                  className="mx-auto mb-3 text-muted-foreground/40"
-                  aria-hidden
-                />
-                <div className="relative mx-auto h-[3px] w-40 overflow-hidden rounded-full bg-muted">
-                  <span className="scan-bar absolute block h-full w-2/5 rounded-full" />
+                <ScanBarcode size={40} className="mx-auto mb-2 text-foreground/65" aria-hidden />
+                <div className="relative mx-auto h-[3px] w-32 overflow-hidden rounded-full bg-muted" aria-hidden>
+                  <span className="terminal-scan-bar absolute block h-full w-2/5 rounded-full" />
                 </div>
-                <style>{`
-                  .scan-bar {
-                    left: 0;
-                    background: linear-gradient(90deg, transparent, hsl(var(--primary)), transparent);
-                    animation: scanMove 2s ease-in-out infinite;
-                    will-change: transform;
-                  }
-                  @keyframes scanMove {
-                    0% { transform: translateX(-100%); }
-                    50% { transform: translateX(250%); }
-                    100% { transform: translateX(-100%); }
-                  }
-                `}</style>
-                <p className="mt-2 text-xs font-medium text-muted-foreground">
-                  Para productos sin código, usa "Productos rápidos" o busca por
-                  nombre
-                </p>
+                <p className="mt-2 text-xs font-medium text-muted-foreground">Escanea un código o busca por nombre.</p>
               </div>
             )}
 
@@ -121,16 +102,27 @@ const SearchSection =
                 type="text"
                 value={barcode}
                 onChange={(e) => onBarcodeChange(e.target.value)}
-                onKeyDown={onBarcodeKeyDown}
+                onKeyDown={(event) => {
+                  if (showGrid && event.key === "ArrowDown") {
+                    const first = document.querySelector("[data-quick-product]");
+                    if (first) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      first.focus();
+                      return;
+                    }
+                  }
+                  onBarcodeKeyDown(event);
+                }}
                 autoFocus
                 autoComplete="off"
                 spellCheck="false"
                 placeholder={
                   /^\d/.test(barcode)
                     ? "Código de barras (mín. 5 dígitos)"
-                    : "Nombre del producto (mín. 3 caracteres)"
+                    : "Buscar producto o escanear código"
                 }
-                className="h-14 pl-10 pr-14 text-base text-foreground shadow-[0_3px_6px_-2px_rgba(0,0,0,0.20)] placeholder:text-muted-foreground/80"
+                className="h-12 pl-10 pr-14 text-base text-foreground shadow-sm placeholder:text-muted-foreground/80"
               />
               <Kbd className="absolute right-3 top-1/2 -translate-y-1/2">
                 F5

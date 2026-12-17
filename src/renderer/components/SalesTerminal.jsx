@@ -141,6 +141,15 @@ const lastSavedPaymentMethod = () => {
   }
 };
 
+const CartShortcut = ({ label, keys }) => (
+  <span className="inline-flex shrink-0 items-center justify-between gap-3 rounded-lg border border-border/60 bg-card px-2.5 py-1.5">
+    <span className="text-xs font-medium text-muted-foreground">{label}</span>
+    <span className="inline-flex gap-1">
+      {keys.map(key => <Kbd key={key} className="h-5 min-w-5 justify-center rounded border-border/70 bg-muted/60 px-1 text-[11px] font-medium shadow-none">{key}</Kbd>)}
+    </span>
+  </span>
+);
+
 const SalesTerminal = ({ saleCarts }) => {
   const { cashier } = useCashier();
   const notify = useToast();
@@ -329,6 +338,14 @@ const processSaleRef = useRef(null);
   const displaySubtotal = isCashPayment ? cashSubtotal : subtotal;
   const displayTotal = isCashPayment ? cashTotal : total;
   const displayDiscountTotal = isCashPayment ? cashDiscountTotal : cartSummary.discountTotal;
+  const openCartTotals = carts.map((openCart, index) => {
+    if (index === activeIndex) return displayTotal;
+    const lines = applyPromotions(openCart.items, promoEngine);
+    if (openCart.paymentMethod === "cash" && roundEnabled) {
+      return lines.reduce((cents, item) => cents + Math.round(cashLineTotal(item) * 100), 0) / 100;
+    }
+    return lines.reduce((sum, item) => sum + lineTotal(item, item.quantity || 1), 0);
+  });
   // El cambio se deriva del total vigente: si el carrito cambia con el cobro
   // cerrado, al volver a abrirlo ya refleja el total nuevo (antes se quedaba
   // el de la primera vez y dejaba confirmar con efectivo insuficiente).
@@ -1766,15 +1783,16 @@ if (e.key === "Tab" && !isEditable) {
   };
 
   return (
-      <div className="flex h-[calc(100vh-112px)] flex-col overflow-hidden">
+      <div className="vendia-terminal flex h-[calc(100vh-112px)] flex-col overflow-hidden">
       <ResizablePanelGroup
         orientation="horizontal"
         className={cn("flex-1 overflow-hidden", cartSide === "left" && "flex-row-reverse")}
       >
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-md">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <CartTabs
           carts={carts}
+          totals={openCartTotals}
           activeIndex={activeIndex}
           onNewSale={handleNewSale}
           onSwitch={handleSwitchCart}
@@ -1782,6 +1800,7 @@ if (e.key === "Tab" && !isEditable) {
         />
         <SearchSection
           barcode={barcode}
+          hasCartItems={hasCart}
           onBarcodeChange={setBarcode}
           onBarcodeKeyDown={handleBarcodeSubmit}
           pendingQty={pendingQty}
@@ -1814,7 +1833,7 @@ if (e.key === "Tab" && !isEditable) {
         maxSizeFraction={0.6}
         collapsed={!hasCart}
         onResizeEnd={handleCartResize}
-        className="flex flex-col shrink-0 overflow-hidden rounded-lg border border-border bg-card shadow-md data-[collapsed]:invisible data-[collapsed]:border-0 data-[collapsed]:shadow-none"
+        className="flex flex-col shrink-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm data-[collapsed]:invisible data-[collapsed]:border-0 data-[collapsed]:shadow-none"
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -1886,45 +1905,11 @@ if (e.key === "Tab" && !isEditable) {
           </div>
           )}
 
-        {/* Barra de contexto única: concentra los atajos de la zona activa
-            (carrito o pago) en un solo lugar, sin apretar el título. */}
-        {(focusZone === "cart" || focusZone === "payment") && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-muted/40 px-4 py-1.5 text-[11px] font-semibold text-muted-foreground">
-            {focusZone === "cart" ? (
-              <>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd className={HINT_KBD_CLS}>↑↓</Kbd> navegar
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd className={HINT_KBD_CLS}>←</Kbd>
-                  <Kbd className={HINT_KBD_CLS}>→</Kbd> cantidad
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd className={HINT_KBD_CLS}>←</Kbd>
-                  <Kbd className={HINT_KBD_CLS}>→</Kbd> método
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd className={HINT_KBD_CLS}>↑↓</Kbd> carrito
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd className={HINT_KBD_CLS}>Tab</Kbd> buscador
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd className={HINT_KBD_CLS}>Enter</Kbd> finalizar
-                </span>
-              </>
-            )}
-          </div>
-        )}
-
 <div className="min-h-0 flex-1 divide-y divide-border/70 overflow-auto">
           {cart.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-1 opacity-40">
-              <ShoppingCart size={56} className="text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Sin productos</p>
+            <div className="flex h-full flex-col items-center justify-center gap-3 px-6 py-8 text-center">
+              <ShoppingCart size={32} strokeWidth={1.4} className="text-muted-foreground/60" />
+              <div><p className="text-sm font-semibold">Tu venta empieza aquí</p><p className="mt-1 text-xs text-muted-foreground">Escanea o elige un producto para agregarlo.</p></div>
             </div>
           ) : (
             pricedCart.map((item, index) => {
@@ -1958,6 +1943,17 @@ if (e.key === "Tab" && !isEditable) {
             })
           )}
         </div>
+
+        {/* Espacio estable: cambiar de zona de teclado no desplaza productos. */}
+        {hasCart && <div className="no-scrollbar flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-t border-border/65 bg-muted/20 px-3" aria-label="Ayuda de teclado del carrito">
+          {focusZone === "payment" ? <>
+            <CartShortcut label="Método" keys={["←", "→"]} />
+            <CartShortcut label="Cobrar" keys={["Enter"]} />
+          </> : <>
+            <CartShortcut label="Navegar" keys={["↑", "↓"]} />
+            <CartShortcut label="Cantidad" keys={["←", "→"]} />
+          </>}
+        </div>}
 
         <div
           className="sticky bottom-0 z-20 border-t border-border p-3 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.10)] bg-gradient-to-t from-transparent via-card/60 to-card"
@@ -2074,12 +2070,12 @@ if (e.key === "Tab" && !isEditable) {
             <ShadButton
               type="button"
               size="lg"
-              disabled={!paymentMethod || saleBusy}
+              disabled={!hasCart || !paymentMethod || saleBusy}
               onClick={() => {
                 if (paymentMethod === "cash") setCashDialogOpen(true);
                 else processSale(paymentMethod);
               }}
-              className="w-full min-h-[58px] px-4 py-4 text-xl font-bold uppercase tracking-wide rounded-xl bg-success text-success-foreground shadow-[0_10px_18px_-10px_hsl(var(--success)/0.7)] hover:bg-success/90 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+              className="terminal-charge w-full min-h-[56px] px-4 py-4 text-lg font-semibold rounded-xl shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:shadow-none"
             >
               {/* Slots laterales de ancho igual (w-10) → el "Cobrar" del centro
                   queda ópticamente alineado, no desplazado por un ícono pequeño
