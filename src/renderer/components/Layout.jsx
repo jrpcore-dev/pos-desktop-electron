@@ -161,7 +161,7 @@ const RIGHT_TITLEBAR_PAD = "var(--titlebar-safe-right)";
 
 const PAGE_META = {
   "/": { title: "Terminal de Venta", crumb: "Punto de venta" },
-  "/end-of-day": { title: "Corte de Caja", crumb: "Punto de venta" },
+  "/end-of-day": { title: "Caja", crumb: "Punto de venta" },
   "/register-history": { title: "Turnos y Cortes", crumb: "Punto de venta" },
   "/transacciones": { title: "Transacciones", crumb: "Punto de venta" },
   "/servicios": { title: "Servicios", crumb: "Transacciones" },

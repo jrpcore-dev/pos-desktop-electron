@@ -5,7 +5,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Banknote,
-  CalendarDays,
   CircleCheck,
   CreditCard,
   Download,
@@ -36,8 +35,6 @@ import {
   AlertDescription,
   Badge,
   Button,
-  Card,
-  CardContent,
   Dialog,
   DialogBrandFooter,
   DialogBrandHeader,
@@ -72,6 +69,7 @@ import {
   TooltipTrigger,
 } from "./ui";
 import { StatCard } from "./ui/stat-card";
+import { HelpTip } from "./ui/help-tip";
 
 import CancelButton from "./CancelButton";
 import OpenRegisterCard from "./OpenRegisterCard";
@@ -1562,7 +1560,7 @@ const EndOfDay = () => {
     ? ""
     : String(register.opened_by) === String(cashier?.id) ||
         String(register.cashier_id) === String(cashier?.id)
-      ? `Abierta a las ${formatMXTime(register.opened_at)}`
+      ? `Desde las ${formatMXTime(register.opened_at)}`
       : `Abierta por: ${register.opener_name || "otro usuario"}`;
 
   // Comparamos el efectivo declarado contra el efectivo que debería haber:
@@ -1582,6 +1580,7 @@ const EndOfDay = () => {
     baseExpected >= 0
       ? (parseFloat(declaredClose) || 0) - baseExpected
       : baseExpected + (parseFloat(declaredClose) || 0);
+  const hasDeclaredClose = declaredClose !== "" && Number.isFinite(Number(declaredClose));
 
   // ─── ACCIÓN PENDIENTE DESDE OTRA PANTALLA ───────────────────
   // Permite navegar a esta vista y abrir automáticamente el modal
@@ -1640,14 +1639,9 @@ const EndOfDay = () => {
   }, [loading, registerLoaded, canManageRegister, isOpen]);
 
   const summaryCards = [
-    { label: "Ventas totales", value: fmtMoney(totalSales), icon: Banknote, tone: "primary" },
-    { label: "Transacciones", value: salesCount, icon: Receipt, tone: "info" },
-    {
-      label: "Efectivo en caja",
-      value: isOpen ? fmtMoney(cashInRegister) : "$0.00",
-      icon: Landmark,
-      tone: "success",
-    },
+    { label: "Efectivo esperado en caja", value: isOpen ? fmtMoney(cashInRegister) : "$0.00", caption: "Por comprobar al cerrar la caja", icon: Landmark, tone: "primary", hero: true },
+    { label: "Ventas del turno", value: fmtMoney(totalSales), caption: "Importe vendido durante el turno", icon: Banknote, tone: "success" },
+    { label: "Transacciones", value: salesCount, caption: "Ventas registradas en esta caja", icon: Receipt, tone: "info" },
   ];
 
   const messageColors = {
@@ -1683,42 +1677,23 @@ const EndOfDay = () => {
   ];
 
   return (
-    <div className="vt-pilot fade-in p-1">
-      {/* HEADER: título, estado del turno y todas las acciones de la caja */}
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[1.8rem] font-extrabold leading-tight">Caja</h2>
-
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted-foreground">
-            <CalendarDays size={15} />
-
-            {new Date().toLocaleDateString("es-MX", {
-              weekday: "long",
-              year: "numeric",
-              month: "long",
-              day: "numeric",
-              timeZone: "America/Mexico_City",
-            })}
-
-            {" · "}
-
-            {new Date().toLocaleTimeString("es-MX", {
-              hour: "2-digit",
-              minute: "2-digit",
-              timeZone: "America/Mexico_City",
-            })}
-
-            {isOpen && statusSubtitle && (
-              <>
-                {" · "}
-                <span className="font-semibold text-foreground/80">
-                  {statusSubtitle}
-                </span>
-              </>
-            )}
-          </p>
+    <div className="vt-pilot fade-in">
+      <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+      {/* Estado del turno y acciones de caja. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn("size-2 rounded-full", isOpen ? "bg-success" : "bg-muted-foreground/50")} aria-hidden />
+            <p className="text-sm font-semibold">{loading ? "Cargando caja…" : isOpen ? "Caja abierta" : "Caja cerrada"}</p>
+            {isOpen && statusSubtitle && <span className="text-xs text-muted-foreground">· {statusSubtitle}</span>}
+          </div>
+          <span className="hidden text-border sm:inline" aria-hidden="true">/</span>
+          <time dateTime={mxToday()} className="text-xs text-muted-foreground">
+            {new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Mexico_City" })}
+          </time>
         </div>
-
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <HelpTip label="Registra entradas y salidas de dinero, revisa los movimientos y compara el efectivo esperado con tu conteo al cerrar la caja." />
         {isOpen && (
           <div className="flex flex-wrap items-center gap-2">
             <Tooltip>
@@ -1748,7 +1723,7 @@ const EndOfDay = () => {
                 {/* Mismo estilo que las etiquetas Ingreso / Egreso de Movimientos */}
                 <Button
                   variant="outline"
-                  className="border-success/25 bg-success/10 text-success hover:border-success/40 hover:bg-success/20 hover:text-success"
+                  className="[&>svg]:text-success"
                   onClick={() => {
                     setWithdrawAmount("");
                     setWithdrawReason("");
@@ -1762,7 +1737,7 @@ const EndOfDay = () => {
 
                 <Button
                   variant="outline"
-                  className="border-destructive/25 bg-destructive/10 text-destructive hover:border-destructive/40 hover:bg-destructive/20 hover:text-destructive dark:text-red-400 dark:hover:text-red-400"
+                  className="[&>svg]:text-destructive"
                   onClick={() => {
                     setWithdrawAmount("");
                     setWithdrawReason("");
@@ -1775,8 +1750,7 @@ const EndOfDay = () => {
                 </Button>
 
                 <Button
-                  variant="outline"
-                  className="border-2 border-amber-600/80 bg-amber-500/[0.06] px-4 text-amber-600 hover:border-amber-600 hover:bg-amber-500/15 hover:text-amber-600 dark:border-amber-500/80 dark:text-amber-500 dark:hover:border-amber-400 dark:hover:bg-amber-500/20 dark:hover:text-amber-400"
+                  className="bg-primary text-primary-foreground"
                   onClick={() => {
                     setDeclaredClose("");
                     setExpenses("");
@@ -1794,11 +1768,12 @@ const EndOfDay = () => {
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* ALERT */}
       {registerMessage && (
-        <div className="mb-2">
+        <div className="px-4 pb-3">
           <Alert
             className={cn(
               "flex items-center gap-3 py-3 pr-3 [&>svg]:static! [&>svg]:shrink-0 [&>svg~*]:pl-0! [&>svg+div]:translate-y-0!",
@@ -1827,20 +1802,24 @@ const EndOfDay = () => {
 
       {/* TOP SUMMARY */}
       {loading ? (
-        <CardSkeleton count={3} />
+        <div className="px-4 pb-4"><CardSkeleton count={3} /></div>
       ) : !isOpen ? null : (
-        <div className="mb-3 grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 px-4 pb-4 sm:grid-cols-3">
           {summaryCards.map((item) => {
             const Icon = item.icon;
             return (
               <StatCard
                 prominent
+                hero={item.hero}
+                gradient={item.hero}
                 size="sm"
+                className="min-h-32 justify-center gap-3"
                 key={item.label}
                 tone={item.tone}
                 icon={<Icon />}
                 label={item.label}
                 value={item.value}
+                caption={item.caption}
               />
             );
           })}
@@ -1849,7 +1828,7 @@ const EndOfDay = () => {
 
       {/* OUTSIDE SALES ALERT (caja cerrada) */}
       {!isOpen && outsideSales.length > 0 && (
-        <div className="mt-2 mb-3 flex items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800/40 dark:bg-sky-950/50 dark:text-sky-200">
+        <div className="mx-4 mb-4 flex items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800/40 dark:bg-sky-950/50 dark:text-sky-200">
           <p className="flex items-center gap-2">
             <Info size={16} />
             Hay {outsideSales.length} venta(s) registrada(s) fuera de caja.
@@ -1870,6 +1849,7 @@ const EndOfDay = () => {
       {/* ACCIÓN: ABRIR CAJA (caja cerrada) */}
       {registerClosed && (
         <OpenRegisterCard
+          className="mb-0 rounded-none shadow-none"
           lastClose={prevRegister}
           salesToday={totalSales}
           salesCount={salesCount}
@@ -1887,8 +1867,9 @@ const EndOfDay = () => {
 
       {/* TABS (caja abierta) */}
       {isOpen && register && (
-        <Tabs defaultValue="movimientos">
-          <TabsList className="grid w-full grid-cols-2">
+        <Tabs defaultValue="movimientos" className="gap-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-5 pt-2">
+          <TabsList aria-label="Vista de caja">
             <TabsTrigger value="movimientos">
               <Activity size={15} />
               Movimientos
@@ -1899,30 +1880,20 @@ const EndOfDay = () => {
               Arqueo
             </TabsTrigger>
           </TabsList>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
+              <span>Entró <b className="ml-1 font-semibold text-emerald-600 dark:text-emerald-400">{fmtMoney(turnoIn)}</b></span>
+              <span>Salió <b className="ml-1 font-semibold text-destructive">{fmtMoney(turnoOut)}</b></span>
+            </p>
+          </div>
 
           {/* ─── TAB: MOVIMIENTOS ─────────────────────────────── */}
-          <TabsContent value="movimientos" className="animate-enter">
+          <TabsContent value="movimientos" className="mt-0 animate-enter">
             {/* MOVIMIENTOS DEL TURNO */}
-            <Card wash>
-              <CardContent className="py-3">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="flex min-w-0 items-center gap-1.5 text-base font-bold">
-                      <Activity size={19} />
-                      Movimientos del turno
-                    </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      Entró{" "}
-                      <b className="text-emerald-600 dark:text-emerald-400">
-                        {fmtMoney(turnoIn)}
-                      </b>
-                      {" · "}Salió{" "}
-                      <b className="text-destructive">{fmtMoney(turnoOut)}</b>
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative">
+            <div>
+              <div>
+                <div className="px-4 pb-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="relative min-w-0 flex-1 sm:max-w-sm">
                       <Search
                         size={16}
                         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
@@ -1933,7 +1904,7 @@ const EndOfDay = () => {
                         value={turnoSearch}
                         onChange={(e) => setTurnoSearch(e.target.value)}
                         placeholder="Buscar folio, producto o motivo"
-                        className="h-9 w-[288px] pl-9"
+                        className="h-9 w-full pl-9"
                       />
                     </div>
 
@@ -1958,10 +1929,10 @@ const EndOfDay = () => {
                 ) : (
                   <div
                     ref={turnoTableRef}
-                    className="max-h-[600px] overflow-y-auto rounded-lg border"
+                    className="max-h-[600px] overflow-y-auto border-t border-border/65"
                   >
                     <Table>
-                      <TableHeader className="sticky top-0 z-10 bg-background">
+                      <TableHeader className="sticky top-0 z-10 bg-muted">
                         <TableRow className="hover:bg-transparent">
                           <TableHead>Hora</TableHead>
                           <TableHead>Concepto</TableHead>
@@ -1995,14 +1966,14 @@ const EndOfDay = () => {
                     </Table>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </TabsContent>
 
           {/* ─── TAB: ARQUEO ──────────────────────────────────── */}
-          <TabsContent value="arqueo" className="animate-enter">
-            <Card wash>
-              <CardContent className="px-4 py-4">
+          <TabsContent value="arqueo" className="mt-0 animate-enter">
+            <div>
+              <div className="px-4 pb-5 pt-2">
                 <h3 className="mb-3 flex items-center gap-1.5 text-base font-bold">
                   <Landmark size={18} />
                   Resumen de caja
@@ -2019,11 +1990,13 @@ const EndOfDay = () => {
                   expectedClose={expectedClose}
                   salesCount={salesCount}
                 />
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
       )}
+
+      </section>
 
       {/* OPEN REGISTER */}
       <Dialog
@@ -2091,190 +2064,99 @@ const EndOfDay = () => {
       </Dialog>
 
       {/* CLOSE REGISTER */}
-      <Dialog
-        open={closeRegisterModal}
-        onOpenChange={(open) => {
-          if (!open && !closeLoading) setCloseRegisterModal(false);
-        }}
-      >
-        <DialogContent
-          brand
-          className="max-w-sm"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !servicePending && e.target.tagName === "INPUT") {
-              e.preventDefault();
-              handleCloseRegister();
-            }
-          }}
-        >
-          <DialogBrandHeader
-            icon={<Wallet size={20} />}
-            title="Cerrar caja"
-            description="Ingresa el efectivo final y los gastos del día para realizar el cierre."
-          />
-
-          <div className="space-y-3 px-6 py-4">
+      <Dialog open={closeRegisterModal} onOpenChange={open => {
+        if (!open && !closeLoading) setCloseRegisterModal(false);
+      }}>
+        <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto" onKeyDown={e => {
+          if (e.key === "Enter" && !e.shiftKey && !servicePending && e.target.tagName === "INPUT") {
+            e.preventDefault();
+            handleCloseRegister();
+          }
+        }}>
+          <DialogHeader className="flex-row items-center gap-3 space-y-0 pr-6 text-left">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Wallet size={20} aria-hidden /></span>
             <div>
-              <FieldLabel>Nombre de la caja</FieldLabel>
+              <DialogTitle className="text-base font-extrabold">Cerrar caja</DialogTitle>
+              <DialogDescription className="mt-1 text-xs leading-relaxed">Cuenta el efectivo y registra los gastos que aún no has capturado.</DialogDescription>
+            </div>
+          </DialogHeader>
+          <Separator />
 
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="close-cash-count" className="mb-1.5 block text-xs font-semibold text-muted-foreground">¿Cuánto efectivo contaste?</label>
               <div className="relative">
-                <Store
-                  size={18}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                />
-
-                <Input
-                  value={registerName}
-                  onChange={(e) => setRegisterName(e.target.value)}
-                  placeholder="Ej: Caja mañana..."
-                  className="pl-9"
-                />
+                <Banknote size={20} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input id="close-cash-count" type="number" value={declaredClose} autoFocus disabled={closeLoading} onChange={e => setDeclaredClose(e.target.value)} placeholder="0.00" min={0} step={0.01} inputMode="decimal" className="h-12 pl-10 text-lg font-bold tabular-nums" />
               </div>
             </div>
-
             <div>
-              <FieldLabel>Efectivo declarado</FieldLabel>
-
+              <label htmlFor="close-cash-expenses" className="mb-1.5 block text-xs font-semibold text-muted-foreground">Gastos sin registrar <span className="font-normal">(opcional)</span></label>
               <div className="relative">
-                <Banknote
-                  size={18}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                />
-
-                <Input
-                  type="number"
-                  value={declaredClose}
-                  autoFocus
-                  onChange={(e) => setDeclaredClose(e.target.value)}
-                  placeholder="0.00"
-                  min={0}
-                  step={0.01}
-                  inputMode="decimal"
-                  className="pl-9"
-                />
+                <ArrowDownRight size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input id="close-cash-expenses" type="number" value={expenses} disabled={closeLoading} onChange={e => setExpenses(e.target.value)} placeholder="0.00" min={0} step={0.01} inputMode="decimal" className="h-10 pl-9 tabular-nums" aria-describedby="close-expenses-help" />
               </div>
+              <p id="close-expenses-help" className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">No incluyas las salidas que ya registraste en Caja.</p>
             </div>
-
             <div>
-              <FieldLabel>Gastos / Egresos</FieldLabel>
-
+              <label htmlFor="close-cash-name" className="mb-1.5 block text-xs font-semibold text-muted-foreground">Nombre del cierre <span className="font-normal">(opcional)</span></label>
               <div className="relative">
-                <Banknote
-                  size={18}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                />
-
-                <Input
-                  type="number"
-                  value={expenses}
-                  onChange={(e) => setExpenses(e.target.value)}
-                  placeholder="0.00"
-                  min={0}
-                  step={0.01}
-                  inputMode="decimal"
-                  className="pl-9"
-                />
+                <Store size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input id="close-cash-name" value={registerName} disabled={closeLoading} onChange={e => setRegisterName(e.target.value)} placeholder="Ej. Turno de la mañana" className="h-10 pl-9" />
               </div>
             </div>
           </div>
-
-          {/* CLOSE SUMMARY */}
-          <div className="mx-6 mb-4 rounded-lg border border-amber-300/30 bg-amber-50 p-4 dark:bg-amber-500/10">
-            <p className="mb-3 block text-xs font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
-              Resumen del cierre
-            </p>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Cierre esperado
-                </span>
-
-                <span className="text-sm font-bold tabular-nums">
-                  {fmtMoney(baseExpected)}
-                </span>
-              </div>
-
-              {baseExpected < 0 && (
-                <p className="-mt-0.5 block text-xs text-warning">
-                  Los gastos/retiros superaron el efectivo disponible; el
-                  esperado quedó negativo.
-                </p>
-              )}
-
-              <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Efectivo declarado
-                </span>
-
-                <span className="text-sm font-bold tabular-nums">
-                  {fmtMoney(parseFloat(declaredClose) || 0)}
-                </span>
-              </div>
-
-              <Separator className="my-2" />
-
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-bold">Diferencia</p>
-
-                  <p className="text-xs text-muted-foreground">
-                    {openCloseDifference === 0
-                      ? "Caja cuadrada"
-                      : openCloseDifference > 0
-                        ? "Sobrante de efectivo"
-                        : "Faltante de efectivo"}
-                  </p>
+          <section aria-label="Resumen del cierre" className="overflow-hidden rounded-xl border bg-card shadow-sm">
+            <div className="px-4 py-3.5">
+              <h3 className="mb-3 text-sm font-semibold">Resumen del cierre</h3>
+              <dl className="space-y-2.5 text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-muted-foreground">Efectivo esperado</dt>
+                  <dd className="font-semibold tabular-nums">{fmtMoney(baseExpected)}</dd>
                 </div>
-
-                <span
-                  className={cn(
-                    "text-base font-extrabold tabular-nums",
-                    openCloseDifference === 0
-                      ? "text-success"
-                      : openCloseDifference > 0
-                        ? "text-info"
-                        : "text-destructive",
-                  )}
-                >
-                  {openCloseDifference > 0
-                    ? "+"
-                    : openCloseDifference < 0
-                      ? "−"
-                      : ""}
-                  {fmtMoneyAbs(openCloseDifference)}
-                </span>
-              </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-muted-foreground">Efectivo contado</dt>
+                  <dd className="font-semibold tabular-nums">{hasDeclaredClose ? fmtMoney(Number(declaredClose)) : "—"}</dd>
+                </div>
+              </dl>
+              <details className="mt-3 text-xs">
+                <summary className="w-fit cursor-pointer rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Ver cálculo del efectivo</summary>
+                <dl className="mt-2 space-y-2 rounded-lg bg-muted/40 p-3">
+                  {[
+                    { label: "Fondo de apertura", value: Number(register?.opening_balance || 0) },
+                    { label: "Ventas en efectivo", value: totalCash },
+                    ...(collectedCash !== 0 ? [{ label: "Abonos de fiado en efectivo", value: collectedCash }] : []),
+                    ...(Number(register?.cash_in || 0) !== 0 ? [{ label: "Entradas de dinero", value: Number(register.cash_in) }] : []),
+                    { label: "Salidas ya registradas", value: -Number(register?.expenses || 0) },
+                    ...((parseFloat(expenses) || 0) !== 0 ? [{ label: "Gastos de este cierre", value: -(parseFloat(expenses) || 0) }] : []),
+                  ].map(row => <div key={row.label} className="flex items-baseline justify-between gap-3">
+                    <dt className="text-muted-foreground">{row.label}</dt>
+                    <dd className="shrink-0 font-medium tabular-nums">{row.value < 0 ? "−" : row.value > 0 ? "+" : ""}{fmtMoneyAbs(row.value)}</dd>
+                  </div>)}
+                </dl>
+                <p className="mt-2 leading-relaxed text-muted-foreground">Los cobros con tarjeta y transferencia no se incluyen en el efectivo esperado.</p>
+              </details>
+              {baseExpected < 0 && <p className="mt-3 text-xs leading-relaxed text-warning">Los gastos y retiros superaron el efectivo disponible. El esperado quedó negativo.</p>}
             </div>
-          </div>
-
+            <div className={cn("flex items-center justify-between gap-4 border-t px-4 py-3", !hasDeclaredClose ? "bg-muted/30" : openCloseDifference === 0 ? "bg-success/10" : openCloseDifference > 0 ? "bg-info/10" : "bg-destructive/5")}>
+              <div>
+                <p className="text-sm font-semibold">Diferencia de caja</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{!hasDeclaredClose ? "Pendiente de tu conteo" : openCloseDifference === 0 ? "El efectivo coincide" : openCloseDifference > 0 ? "Sobrante de efectivo" : "Faltante de efectivo"}</p>
+              </div>
+              <p aria-live="polite" className={cn("shrink-0 text-2xl font-bold tracking-tight tabular-nums", !hasDeclaredClose ? "text-muted-foreground" : openCloseDifference === 0 ? "text-success" : openCloseDifference > 0 ? "text-info" : "text-destructive")}>
+                {hasDeclaredClose ? (openCloseDifference > 0 ? "+" : openCloseDifference < 0 ? "−" : "") + fmtMoneyAbs(openCloseDifference) : "—"}
+              </p>
+            </div>
+          </section>
           <ModalError text={modalError} onClose={() => setModalError(null)} />
-
-          {servicePending && (
-            <p role="alert" className="rounded-lg bg-warning/15 px-4 py-3 text-sm text-foreground">
-              Hay recargas pendientes o por verificar. Confirma el cierre para
-              dejar esas recargas fuera del corte.
-            </p>
-          )}
-
-          <DialogBrandFooter>
-            <CancelButton
-              disabled={closeLoading}
-              onClick={() => setCloseRegisterModal(false)}
-            >
-              Cancelar
-            </CancelButton>
-
-            <Button
-              variant="outline"
-              disabled={closeLoading}
-              onClick={() => handleCloseRegister(Boolean(servicePending))}
-              className="border-amber-600 bg-amber-500/10 text-amber-600 hover:border-amber-600 hover:bg-amber-500/20 hover:text-amber-600 dark:border-amber-500 dark:text-amber-400 dark:hover:border-amber-400 dark:hover:bg-amber-500/20 dark:hover:text-amber-300"
-            >
+          {servicePending && <p role="alert" className="rounded-lg border border-warning/25 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed">Hay recargas pendientes o por verificar. Confirma el cierre para dejar esas recargas fuera del corte.</p>}
+          <DialogFooter className="gap-2 sm:justify-between sm:space-x-0">
+            <CancelButton disabled={closeLoading} onClick={() => setCloseRegisterModal(false)}>Cancelar</CancelButton>
+            <Button disabled={closeLoading} onClick={() => handleCloseRegister(Boolean(servicePending))}>
               {closeLoading ? <Spinner size={18} /> : <CircleCheck size={18} />}
               {closeLoading ? "Cerrando..." : servicePending ? "Confirmar cierre" : "Cerrar caja"}
             </Button>
-          </DialogBrandFooter>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

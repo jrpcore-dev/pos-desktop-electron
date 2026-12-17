@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Store } from "lucide-react";
 
 import { fmtMoney } from "@/utils/format";
+import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { VendiaBolt, VendiaSeal } from "./TicketPrinter";
 
@@ -16,7 +17,7 @@ const fmtClosedAt = (value) => {
 
 // Caja cerrada: lo primero que se ve cada día. El botón sólo avisa a EndOfDay,
 // que abre el mismo diálogo de siempre.
-const OpenRegisterCard = ({ lastClose, salesToday = 0, salesCount = 0, onOpen }) => {
+const OpenRegisterCard = ({ lastClose, salesToday = 0, salesCount = 0, onOpen, className }) => {
   const [storeName, setStoreName] = useState("");
 
   useEffect(() => {
@@ -46,7 +47,7 @@ const OpenRegisterCard = ({ lastClose, salesToday = 0, salesCount = 0, onOpen })
   );
 
   return (
-    <section className="vt-stage relative mb-3 grid items-center gap-6 overflow-hidden rounded-2xl p-8 text-white shadow-[0_1px_2px_hsl(222_47%_11%_/_0.1),0_16px_32px_-14px_hsl(222_47%_11%_/_0.4),0_40px_72px_-36px_hsl(222_47%_11%_/_0.5)] lg:grid-cols-[minmax(0,1fr)_290px]">
+    <section className={cn("vt-stage relative mb-3 grid items-center gap-6 overflow-hidden rounded-2xl p-8 text-white shadow-[0_1px_2px_hsl(222_47%_11%_/_0.1),0_16px_32px_-14px_hsl(222_47%_11%_/_0.4),0_40px_72px_-36px_hsl(222_47%_11%_/_0.5)] lg:grid-cols-[minmax(0,1fr)_290px]", className)}>
       <VendiaBolt className="pointer-events-none absolute right-[340px] top-1/2 h-[280px] w-[258px] -translate-y-1/2 text-white opacity-[0.09]" />
 
       <div className="relative flex min-w-0 flex-col items-start gap-2">
