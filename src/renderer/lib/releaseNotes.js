@@ -5,6 +5,26 @@ export const installedVersion = version;
 // Agrega las notas con la misma versión que se publicará en package.json.
 export const releaseNotes = [
   {
+    version: "2.2.0",
+    changes: [
+      {
+        title: "Cotizaciones para clientes",
+        description:
+          "Arma cotizaciones con precios de venta o costo por producto, guárdalas durante 7 días, imprímelas y conviértelas en ventas desde caja.",
+      },
+      {
+        title: "Pantallas y reportes renovados",
+        description:
+          "Mejoramos la organización de productos, promociones, transacciones y reportes, además de los estados vacíos y los paneles de formularios.",
+      },
+      {
+        title: "Números visibles en el historial de recargas",
+        description:
+          "Cualquier usuario del historial puede mostrar u ocultar el número completo cuando esté disponible.",
+      },
+    ],
+  },
+  {
     version: "2.1.8",
     changes: [
       {

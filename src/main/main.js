@@ -330,6 +330,9 @@ ipcMain.handle("taecel:mixed-sale", async (e, payload = {}) => {
 ipcMain.handle("taecel:history", async (e, payload) =>
   serviceTx.history(payload || {}),
 );
+ipcMain.handle("taecel:reveal-reference", async (e, payload) =>
+  serviceTx.revealReference(payload || {}),
+);
 // Números ya recargados con éxito (para "Repetir" y no pedir confirmarlos):
 // el último de cada número, sin repetir, de las compañías pedidas. El número
 // completo sólo vive cifrado; aquí se descifra para la pantalla de cobro.

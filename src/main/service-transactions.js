@@ -1303,6 +1303,20 @@ const createServiceTransactions = ({
     return { ok: true, transaction: toUiRow(row) };
   };
 
+  // Se descifra sólo al solicitar una referencia concreta desde el historial.
+  const revealReference = ({ transactionId } = {}) => {
+    const id = Number(transactionId);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      return { ok: false, error: "Identificador de operación inválido" };
+    }
+    const row = getById(id);
+    const reference = row && taecel.decryptReference(row.reference_enc);
+    if (!reference) {
+      return { ok: false, error: "El número completo no está disponible en este equipo" };
+    }
+    return { ok: true, reference };
+  };
+
   const checkTransaction = async ({ transactionId, clientRequestId, manual = false } = {}) => {
     const row = transactionId
       ? getById(transactionId)
@@ -1557,6 +1571,7 @@ const createServiceTransactions = ({
     setFees,
     withFees,
     getTransaction,
+    revealReference,
     checkTransaction,
     pendingSummary,
     history,

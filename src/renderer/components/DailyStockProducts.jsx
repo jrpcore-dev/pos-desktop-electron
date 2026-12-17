@@ -9,8 +9,8 @@ import FilterCombobox from "./FilterCombobox";
 
 const PAGE_SIZE = 5;
 const GROUPS = {
-  category: { channel: "get-categories", field: "category_id", label: "Categoría" },
-  supplier: { channel: "get-suppliers", field: "supplier_id", label: "Proveedor" },
+  category: { field: "category_id", label: "Categoría" },
+  supplier: { field: "supplier_id", label: "Proveedor" },
 };
 
 const groupParams = (group, id, page, rowsPerPage) => ({
@@ -69,7 +69,10 @@ export default function DailyStockProducts({ ids, onChange, disabled }) {
   useEffect(() => {
     if (!group) return;
     let cancelled = false;
-    window.api.invoke(group.channel).then((rows) => {
+    const request = group.field === "category_id"
+      ? window.api.invoke("get-categories")
+      : window.api.invoke("get-suppliers");
+    request.then((rows) => {
       if (!cancelled) setOptions(Array.isArray(rows) ? rows : []);
     }).catch(() => {
       if (!cancelled) setOptions([]);

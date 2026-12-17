@@ -144,6 +144,7 @@ const RPC_CHANNELS = new Set([
   "taecel:mixed-sale",
   "taecel:transaction-status",
   "taecel:history",
+  "taecel:reveal-reference",
   "taecel:get-recent-numbers",
   "taecel:reconcile",
   "taecel:get-fees",

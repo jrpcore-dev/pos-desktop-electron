@@ -26,6 +26,8 @@ const walk = (dir, exts, acc = []) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      // Los bundles y cachés de Vite no son fuentes de canales IPC.
+      if (entry.name === ".vite" || entry.name === "node_modules") continue;
       walk(full, exts, acc);
     } else if (exts.some((e) => entry.name.endsWith(e))) {
       acc.push(full);

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Inbox, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, RefreshCw } from "lucide-react";
 import { Button } from "../ui/button";
 import { EmptyState } from "../ui/empty-state";
 import { Spinner } from "../ui/spinner";
@@ -122,9 +122,7 @@ const ServiceHistory = ({ transactions, onRetry, busyFolio }) => {
                       ) : null}
                     </p>
                     {t.inputValue ? (
-                      <p className="mt-0.5 truncate text-[13px] tabular-nums text-muted-foreground">
-                        {maskInput(t.inputValue)}
-                      </p>
+                      <HistoryReference value={t.inputValue} transactionId={t.transactionId} />
                     ) : null}
                   </div>
 
@@ -175,6 +173,53 @@ const ServiceHistory = ({ transactions, onRetry, busyFolio }) => {
           Consultar el estado pregunta a Taecel por la misma operación; nunca vuelve a cobrar.
         </p>
       )}
+    </div>
+  );
+};
+
+const HistoryReference = ({ value, transactionId }) => {
+  const [reference, setReference] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const toggle = async () => {
+    if (reference !== null) {
+      setReference(null);
+      setError("");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const result = await window.api.invoke("taecel:reveal-reference", { transactionId });
+      if (!result?.ok || !result.reference) {
+        setError(result?.error || "No se pudo mostrar el número");
+      } else {
+        setReference(result.reference);
+      }
+    } catch {
+      setError("No se pudo mostrar el número");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mt-0.5">
+      <div className="flex items-center gap-1 text-[13px] tabular-nums text-muted-foreground">
+        <span className="truncate">{reference ?? maskInput(value)}</span>
+        <button
+          type="button"
+          disabled={loading || !transactionId}
+          onClick={toggle}
+          aria-label={reference !== null ? "Ocultar número" : "Mostrar número completo"}
+          title={reference !== null ? "Ocultar número" : "Mostrar número completo"}
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+        >
+          {loading ? <Spinner size={13} /> : reference !== null ? <EyeOff size={14} /> : <Eye size={14} />}
+        </button>
+      </div>
+      {error && <p role="status" className="text-xs text-destructive">{error}</p>}
     </div>
   );
 };

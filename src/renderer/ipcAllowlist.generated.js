@@ -176,6 +176,7 @@ export const invoke = [
   "taecel:recharge",
   "taecel:reconcile",
   "taecel:refresh-catalog",
+  "taecel:reveal-reference",
   "taecel:set-credentials",
   "taecel:set-fees",
   "taecel:status",
