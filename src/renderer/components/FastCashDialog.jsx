@@ -62,6 +62,8 @@ const FastCashDialog = ({
   }, [open, waitingDrawer]);
 
   const handleKeyDown = (e) => {
+    // Los botones enfocados conservan su acción nativa (incluido Cancelar).
+    if (e.target instanceof HTMLElement && e.target.closest("button")) return;
     if (e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();

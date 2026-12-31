@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useId, useMemo, useRef } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -309,9 +309,9 @@ const calcPackMargin = (m, saleUnit) => {
   return ((packPrice - packCost) / packCost) * 100;
 };
 
-const FieldError = ({ message }) =>
+const FieldError = ({ message, id }) =>
   message ? (
-    <p className="text-[0.8rem] font-medium text-destructive">{message}</p>
+    <p id={id} className="text-[0.8rem] font-medium text-destructive">{message}</p>
   ) : null;
 
 const SectionTitle = ({ icon: Icon, title, className }) => (
@@ -365,13 +365,19 @@ const NumberField = ({
   placeholder,
   className,
   ...props
-}) => (
-  <div className={cn("space-y-2", className)}>
+}) => {
+  const generatedId = useId();
+  const fieldId = props.id || generatedId;
+  const helperId = `${fieldId}-hint`;
+  const errorId = `${fieldId}-error`;
+  const describedBy = [props["aria-describedby"], helper && helperId, error && errorId]
+    .filter(Boolean).join(" ") || undefined;
+  return <div className={cn("space-y-2", className)}>
     {label && (
-      <Label className="font-semibold text-foreground">{label}</Label>
+      <Label htmlFor={fieldId} className="font-semibold text-foreground">{label}</Label>
     )}
     <div className="w-full">
-      <InputGroup>
+      <InputGroup className={error && "border-destructive focus-within:border-destructive focus-within:ring-destructive/25"}>
         <InputGroupAddon>
           <Icon className="h-4 w-4 text-muted-foreground" />
         </InputGroupAddon>
@@ -379,6 +385,9 @@ const NumberField = ({
           type="number"
           placeholder={placeholder}
           {...props}
+          id={fieldId}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
         />
         {stepper && (
           <InputGroupAddon align="inline-end" className="pr-0.5">
@@ -388,11 +397,11 @@ const NumberField = ({
       </InputGroup>
     </div>
     {helper && (
-      <p className="text-[0.8rem] text-muted-foreground">{helper}</p>
+      <p id={helperId} className="text-[0.8rem] text-muted-foreground">{helper}</p>
     )}
-    <FieldError message={error} />
-  </div>
-);
+    <FieldError id={errorId} message={error} />
+  </div>;
+};
 
 const InventoryFields = ({
   control,

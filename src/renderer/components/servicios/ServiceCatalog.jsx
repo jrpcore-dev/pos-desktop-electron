@@ -195,10 +195,10 @@ const ServiceCatalog = ({
                     disabled={disabled}
                     onClick={() => onPick(fam, {})}
                     className={cn(
-                      "service-catalog-card flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl bg-card px-2.5 py-2 text-left transition-all",
+                      "service-catalog-card flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-left transition-all",
                       "hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                       "disabled:cursor-not-allowed disabled:opacity-50",
-                      active ? "bg-brand/5 ring-2 ring-chart-2" : "ring-1 ring-border",
+                      active ? "vt-choice-selected bg-brand/5" : "",
                     )}
                   >
                     <OperatorIcon id={fam.logo} remote={fam.remoteLogo} name={fam.name} size="sm" className="w-11 shrink-0" />
@@ -372,7 +372,7 @@ const FamilyTile = ({ family, active, disabled, onClick }) => (
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
       "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0",
       active
-        ? "border-chart-2 bg-brand/5 ring-2 ring-chart-2/40"
+        ? "vt-choice-selected bg-brand/5"
         : "border-border hover:border-chart-2/50",
     )}
   >

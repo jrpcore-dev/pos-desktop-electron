@@ -88,11 +88,16 @@ import { loadPdfToolchain } from "@/utils/pdfToolchain";
 import { printDocument } from "../utils/printPdf";
 
 
-const FieldLabel = ({ children }) => (
-  <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">
-    {children}
-  </span>
-);
+const FieldLabel = ({ children, htmlFor }) =>
+  htmlFor ? (
+    <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+      {children}
+    </label>
+  ) : (
+    <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+      {children}
+    </span>
+  );
 
 const methodLabels = {
   cash: "Efectivo",
@@ -138,9 +143,10 @@ const withQty = (p, qty) => (p ? { ...p, qty, qtyText: undefined } : p);
 
 // Error mostrado DENTRO del modal abierto: el aviso de la página queda
 // detrás del modal y no se ve.
-const ModalError = ({ text, onClose }) =>
+const ModalError = ({ text, onClose, id }) =>
   text ? (
     <Alert
+      id={id}
       variant="destructive"
       className="flex items-center gap-3 border-red-500/30 bg-[rgba(239,68,68,.12)] py-2.5 pr-2 [&>svg]:static! [&>svg]:shrink-0 [&>svg~*]:pl-0! [&>svg+div]:translate-y-0!"
     >
@@ -562,11 +568,18 @@ const EndOfDay = () => {
 
   const handleOpenRegister = async () => {
     if (openLoading) return;
+    const amount = openingBalance === "" ? 0 : Number(openingBalance);
+    if (!Number.isFinite(amount) || amount < 0) {
+      setModalError("Ingresa un monto de apertura válido, igual o mayor a cero.");
+      document.getElementById("opening-balance")?.focus();
+      return;
+    }
+    setModalError(null);
     setOpenLoading(true);
     let result;
     try {
       result = await window.api.invoke("open-cash-register", {
-        openingBalance: parseFloat(openingBalance) || 0,
+        openingBalance: amount,
         cashierId: cashier?.id,
         role: cashier?.role,
       });
@@ -1634,6 +1647,7 @@ const EndOfDay = () => {
     } else if (action === "open-register") {
       if (isOpen) return;
       setOpeningBalance("");
+      setModalError(null);
       setOpenRegisterModal(true);
     }
   }, [loading, registerLoaded, canManageRegister, isOpen]);
@@ -1859,6 +1873,7 @@ const EndOfDay = () => {
                 ? String(prevRegister.declared_close)
                 : "",
             );
+            setModalError(null);
 
             setOpenRegisterModal(true);
           }}
@@ -2009,7 +2024,11 @@ const EndOfDay = () => {
           brand
           className="max-w-sm"
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) handleOpenRegister();
+            if (e.key === "Enter" && !e.shiftKey && !e.repeat &&
+              e.target.id === "opening-balance") {
+              e.preventDefault();
+              handleOpenRegister();
+            }
           }}
         >
           <DialogBrandHeader
@@ -2019,7 +2038,7 @@ const EndOfDay = () => {
           />
 
           <div className="px-6 py-5">
-            <FieldLabel>Monto de apertura</FieldLabel>
+            <FieldLabel htmlFor="opening-balance">Monto de apertura</FieldLabel>
 
             <div className="relative">
               <Banknote
@@ -2028,10 +2047,17 @@ const EndOfDay = () => {
               />
 
               <Input
+                id="opening-balance"
                 type="number"
                 value={openingBalance}
                 autoFocus
-                onChange={(e) => setOpeningBalance(e.target.value)}
+                onChange={(e) => {
+                  setOpeningBalance(e.target.value);
+                  if (modalError) setModalError(null);
+                }}
+                aria-invalid={!!modalError &&
+                  (openingBalance !== "" && (!Number.isFinite(Number(openingBalance)) || Number(openingBalance) < 0))}
+                aria-describedby={modalError ? "opening-balance-error" : undefined}
                 placeholder="0.00"
                 min={0}
                 step={0.01}
@@ -2039,9 +2065,12 @@ const EndOfDay = () => {
                 className="pl-9"
               />
             </div>
+            {modalError && (
+              <div className="mt-3">
+                <ModalError id="opening-balance-error" text={modalError} onClose={() => setModalError(null)} />
+              </div>
+            )}
           </div>
-
-          <ModalError text={modalError} onClose={() => setModalError(null)} />
 
           <DialogBrandFooter>
             <Button

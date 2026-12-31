@@ -145,19 +145,23 @@ const CreditForm = ({ value, onChange, isAdmin, hasHistory }) => (
   </div>
 );
 
-const CustomerForm = ({ value, onChange }) => (
+const CustomerForm = ({ value, onChange, nameError }) => (
   <div className="space-y-4">
     <div className="space-y-1.5">
-      <Label htmlFor="customer-name">Nombre</Label>
+      <Label htmlFor="customer-name">Nombre *</Label>
       <Input
         id="customer-name"
         type="text"
         value={value.name}
         onChange={(e) => onChange({ ...value, name: e.target.value })}
         placeholder="Nombre del cliente"
-        className="h-12 text-base"
+        className={cn("h-12 text-base", nameError && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25")}
+        aria-invalid={!!nameError}
+        aria-describedby={nameError ? "customer-name-error" : undefined}
+        required
         autoFocus
       />
+      {nameError && <p id="customer-name-error" className="text-sm font-medium text-destructive">{nameError}</p>}
     </div>
     <div className="space-y-1.5">
       <Label htmlFor="customer-phone">Teléfono</Label>
@@ -320,6 +324,10 @@ const Customers = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [form, setForm] = useState({ name: "", phone: "", tier_id: null, tiers: [] });
+  const [nameError, setNameError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const emptyCredit = { credit_enabled: false, credit_limit: "", credit_initial: "" };
   const [creditForm, setCreditForm] = useState(emptyCredit);
   const [exceptions, setExceptions] = useState([]);
@@ -385,6 +393,8 @@ const Customers = () => {
   }, [searchTerm]);
 
   const openCreate = () => {
+    setNameError("");
+    setSaveError("");
     setEditItem(null);
     setForm({ name: "", phone: "", tier_id: null, tiers });
     setCreditForm(emptyCredit);
@@ -415,6 +425,8 @@ const Customers = () => {
   }, [location.state]);
 
   const openEdit = async (c) => {
+    setNameError("");
+    setSaveError("");
     setEditItem(c);
     setForm({ name: c.name, phone: c.phone || "", tier_id: c.tier_id, tiers });
     setCreditForm({
@@ -434,54 +446,66 @@ const Customers = () => {
   };
 
   const handleSave = async () => {
+    if (savingRef.current) return;
     if (!form.name.trim()) {
-      notify("El nombre es requerido", "error");
+      setNameError("Ingresa el nombre del cliente.");
+      document.getElementById("customer-name")?.focus();
       return;
     }
-    const payload = {
-      name: form.name.trim(),
-      phone: form.phone.trim(),
-      tier_id: form.tier_id,
-    };
-    let customerId = editItem?.id;
-    if (editItem) {
-      const res = await window.api.invoke("update-customer", editItem.id, payload);
-      if (!res.success) {
-        notify(res.error || "No se pudo guardar", "error");
-        return;
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const payload = {
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        tier_id: form.tier_id,
+      };
+      let customerId = editItem?.id;
+      if (editItem) {
+        const res = await window.api.invoke("update-customer", editItem.id, payload);
+        if (!res.success) {
+          setSaveError(res.error || "No se pudo guardar el cliente.");
+          return;
+        }
+      } else {
+        const res = await window.api.invoke("add-customer", payload);
+        if (!res.success) {
+          setSaveError(res.error || "No se pudo crear el cliente.");
+          return;
+        }
+        customerId = res.customer?.id;
       }
-    } else {
-      const res = await window.api.invoke("add-customer", payload);
-      if (!res.success) {
-        notify(res.error || "No se pudo crear", "error");
-        return;
+      // Fiado: sólo si cambió algo (y sólo el propietario puede).
+      const creditChanged =
+        creditForm.credit_enabled !== !!editItem?.credit_enabled ||
+        (parseFloat(creditForm.credit_limit) || 0) !== (editItem?.credit_limit || 0) ||
+        (parseFloat(creditForm.credit_initial) || 0) > 0;
+      if (creditOn && isAdmin && customerId && creditChanged) {
+        const res = await window.api.invoke("set-customer-credit", {
+          customerId,
+          enabled: creditForm.credit_enabled,
+          limit: parseFloat(creditForm.credit_limit) || 0,
+          initialBalance: parseFloat(creditForm.credit_initial) || 0,
+          role: cashier?.role,
+          cashierId: cashier?.id,
+          cashierName: cashier?.name,
+        });
+        if (!res?.success) {
+          setSaveError(res?.error || "No se pudo guardar el fiado.");
+          return;
+        }
       }
-      customerId = res.customer?.id;
+      notify(editItem ? "Cliente actualizado" : "Cliente creado", "success");
+      setSheetOpen(false);
+      loadCustomers(searchTerm);
+      loadCredit();
+    } catch (error) {
+      setSaveError(error?.message || "No se pudo guardar el cliente.");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
-    // Fiado: sólo si cambió algo (y sólo el propietario puede).
-    const creditChanged =
-      creditForm.credit_enabled !== !!editItem?.credit_enabled ||
-      (parseFloat(creditForm.credit_limit) || 0) !== (editItem?.credit_limit || 0) ||
-      (parseFloat(creditForm.credit_initial) || 0) > 0;
-    if (creditOn && isAdmin && customerId && creditChanged) {
-      const res = await window.api.invoke("set-customer-credit", {
-        customerId,
-        enabled: creditForm.credit_enabled,
-        limit: parseFloat(creditForm.credit_limit) || 0,
-        initialBalance: parseFloat(creditForm.credit_initial) || 0,
-        role: cashier?.role,
-        cashierId: cashier?.id,
-        cashierName: cashier?.name,
-      });
-      if (!res?.success) {
-        notify(res?.error || "No se pudo guardar el fiado", "error");
-        return;
-      }
-    }
-    notify(editItem ? "Cliente actualizado" : "Cliente creado", "success");
-    setSheetOpen(false);
-    loadCustomers(searchTerm);
-    loadCredit();
   };
 
   const handleDelete = async () => {
@@ -842,14 +866,11 @@ const Customers = () => {
           side="right"
           className="flex w-full flex-col sm:max-w-lg"
           onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.target.closest("[data-radix-select-trigger]")
-            ) {
+            if (e.key === "Enter" && !e.shiftKey && !e.repeat &&
+              ["customer-name", "customer-phone", "customer-special-price"].includes(e.target.id)) {
               e.preventDefault();
               if (showPicker) return;
-              if (newPrice) saveException();
+              if (e.target.id === "customer-special-price" && newPrice) saveException();
               else handleSave();
             }
           }}
@@ -863,11 +884,22 @@ const Customers = () => {
           />
 
           <div className="flex-1 overflow-auto px-6 py-4">
-            <CustomerForm value={form} onChange={setForm} />
+            <CustomerForm
+              value={form}
+              nameError={nameError}
+              onChange={(next) => {
+                setForm(next);
+                if (next.name.trim()) setNameError("");
+                if (saveError) setSaveError("");
+              }}
+            />
             {creditOn && (
             <CreditForm
               value={creditForm}
-              onChange={setCreditForm}
+              onChange={(next) => {
+                setCreditForm(next);
+                if (saveError) setSaveError("");
+              }}
               isAdmin={isAdmin}
               hasHistory={!!(editItem && credit.byCustomer[editItem.id])}
             />
@@ -907,6 +939,7 @@ const Customers = () => {
                     </p>
                     <div className="flex gap-2">
                       <Input
+                        id="customer-special-price"
                         type="text"
                         inputMode="decimal"
                         value={newPrice.value}
@@ -965,12 +998,17 @@ const Customers = () => {
             )}
           </div>
 
-          <SheetFooter>
+          {saveError && (
+            <p role="alert" className="border-t bg-muted/50 px-6 pt-3 text-sm font-medium text-destructive">
+              {saveError}
+            </p>
+          )}
+          <SheetFooter className={saveError ? "border-t-0 pt-2" : undefined}>
             <Button variant="outline" onClick={() => setSheetOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleSave} disabled={!form.name.trim()}>
-              {editItem ? "Actualizar" : "Crear"}
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? "Guardando…" : editItem ? "Actualizar" : "Crear"}
             </Button>
           </SheetFooter>
         </SheetContent>

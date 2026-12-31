@@ -13,6 +13,7 @@ const ToastContext = createContext(null);
 export const useToast = () => useContext(ToastContext);
 
 const DURATION = 3500;
+const SUCCESS_DURATION = 2000;
 
 const toastMethods = {
   info: sonnerToast.info,
@@ -32,7 +33,13 @@ const icons = {
 const ToastProvider = ({ children }) => {
   const notify = useCallback((message, severity = "success") => {
     const method = toastMethods[severity] || sonnerToast;
-    method(message, { icon: icons[severity === "warn" ? "warning" : severity] || icons.info });
+    method(message, {
+      icon: icons[severity === "warn" ? "warning" : severity] || icons.info,
+      ...(severity === "success" && {
+        duration: SUCCESS_DURATION,
+        style: { "--vt-toast-duration": `${SUCCESS_DURATION}ms` },
+      }),
+    });
   }, []);
 
   return (

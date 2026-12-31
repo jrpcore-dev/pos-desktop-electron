@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 import QuickProductsGrid from "./QuickProductsGrid";
-import { isContainerUnit, unitLabels } from "../utils/unitLabels";
+import { isContainerUnit } from "../utils/unitLabels";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
 import { Kbd } from "./ui/kbd";
@@ -16,7 +16,7 @@ import { Skeleton } from "./ui/skeleton";
 import { InitialsAvatar } from "./ui/initials-avatar";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/utils/format";
-import { promoInfo } from "../utils/cartMath";
+import { calcFinalPrice, piecePriceOf, promoInfo } from "../utils/cartMath";
 
 const F_KEYS = [
   ["F1", "Ayuda"],
@@ -35,8 +35,6 @@ const F_KEYS = [
  * - Si el usuario tipea/escanea: oculta el grid y muestra la lista de
  *   sugerencias / resultados tal y como operaba antes.
  */
-// "caja" → "Caja" (los símbolos como "kg" se dejan tal cual).
-const capitalize = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
 // Resalta la primera coincidencia de lo que se escribió dentro del nombre.
 const Highlight = ({ text, query }) => {
@@ -142,13 +140,17 @@ const SearchSection =
                   <div className="animate-in fade-in slide-in-from-bottom-1 space-y-0.5 duration-200">
                     {searchResults.map((product, index) => {
                       const selected = index === selectedSuggestionIndex;
-                      const promo = promoInfo(product, 1);
+                      const isMultiFormat = isContainerUnit(product.sale_unit);
+                      const displayPrice = isMultiFormat ? piecePriceOf(product) : product.price;
+                      const promo = isMultiFormat
+                        ? { unit: calcFinalPrice(displayPrice, product.discount_percent), applied: false }
+                        : promoInfo(product, 1);
                       const hasPromo = promo.applied || product.discount_percent > 0;
                       const unit =
                         product.sale_unit === "weight"
                           ? "kg"
-                          : isContainerUnit(product.sale_unit)
-                            ? capitalize(unitLabels(product.sale_unit).badge)
+                          : isMultiFormat
+                            ? "Pieza"
                             : null;
                       const stock = Number(product.stock) || 0;
                       return (
@@ -225,7 +227,7 @@ const SearchSection =
                             {hasPromo && (
                               <span className="flex items-center justify-end gap-1 text-[11px]">
                                 <span className="text-muted-foreground line-through tabular-nums">
-                                  {fmtMoney(product.price)}
+                                  {fmtMoney(displayPrice)}
                                 </span>
                                 {product.discount_percent > 0 && !promo.applied && (
                                   <span className="font-semibold text-destructive dark:text-red-400">

@@ -1548,7 +1548,7 @@ function ConfigurationScreen() {
                     className={cn(
                       "rounded-lg border p-3 text-left transition-colors",
                       active
-                        ? "border-chart-2 bg-primary/10 ring-2 ring-chart-2/40"
+                        ? "vt-choice-selected bg-primary/10"
                         : "border-border/60 bg-background hover:bg-muted/50"
                     )}
                   >

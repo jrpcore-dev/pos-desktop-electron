@@ -103,7 +103,7 @@ const MetricCard = ({ active, onClick, icon, label, value, variant = "select" })
     className={cn(
       "relative flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl border border-border bg-card px-5 py-4 text-left outline-none transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring",
       CARD_SHADOW,
-      active && variant === "select" && "border-chart-2 ring-2 ring-chart-2/40",
+      active && variant === "select" && "vt-choice-selected",
       active && variant === "toggle" && "bg-primary/[0.04]",
     )}
   >

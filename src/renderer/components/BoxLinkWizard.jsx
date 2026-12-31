@@ -245,7 +245,7 @@ const BoxLinkWizard = ({ api, className, onStepChange, onPaired }) => {
                 onClick={() => setHostUrl(h.url)}
                 className={cn(
                   "flex w-full items-center gap-3.5 rounded-xl border bg-card px-4 py-3.5 text-left shadow-md outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring",
-                  hostUrl === h.url ? "border-chart-2 ring-2 ring-chart-2/40" : "border-border",
+                  hostUrl === h.url ? "vt-choice-selected" : "border-border",
                 )}
               >
                 <span className={cn(heroGradient, "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-primary-foreground")}>

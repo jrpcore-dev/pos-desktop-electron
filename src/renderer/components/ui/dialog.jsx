@@ -23,23 +23,23 @@ const DialogOverlay = React.forwardRef(({ className, ...props }, ref) => (
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 // `brand`: quita el relleno para usar DialogBrandHeader, cuerpo propio y
-// DialogBrandFooter. El degradado y el rayo son del fondo de todo modal (ver
-// .dialog-content en index.css): no mueven el contenido.
+// DialogBrandFooter. `brandMark` permite integrar el rayo en el encabezado
+// de un diálogo concreto sin duplicar la marca de agua.
 const BRAND_CONTENT = "gap-0 p-0";
 
-const DialogContent = React.forwardRef(({ className, children, overlayClassName, brand = false, ...props }, ref) => (
+const DialogContent = React.forwardRef(({ className, children, overlayClassName, brand = false, brandMark = true, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay className={overlayClassName} />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "dialog-content fixed left-[50%] top-[50%] z-[1301] grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 bg-background p-6 shadow-[0_0_0_1px_hsl(var(--border)/0.6),0_16px_32px_-14px_hsl(222_47%_11%_/_0.4),0_40px_72px_-36px_hsl(222_47%_11%_/_0.5)] sm:rounded-2xl overflow-hidden",
+        "dialog-content fixed left-[50%] top-[50%] z-[1301] grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-hidden rounded-xl border border-border bg-card p-6 text-card-foreground shadow-[0_20px_48px_-20px_rgb(7_18_42_/_0.46)] sm:rounded-2xl",
         brand && BRAND_CONTENT,
         className
       )}
       {...props}
     >
-      <VendiaBolt className="vt-dialog-bolt" />
+      {brandMark && <VendiaBolt className="vt-dialog-bolt" />}
       {children}
       <DialogPrimitive.Close className="absolute right-4 top-4 cursor-pointer rounded-sm p-1 opacity-70 ring-offset-background transition-all hover:bg-muted hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">
         <X className="h-4 w-4" />

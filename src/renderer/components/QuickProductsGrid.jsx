@@ -20,8 +20,8 @@ import { InitialsAvatar } from "./ui/initials-avatar";
 
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { fmtMoney } from "@/utils/format";
-import { isContainerUnit, unitLabels } from "../utils/unitLabels";
-import { promoInfo } from "../utils/cartMath";
+import { isContainerUnit } from "../utils/unitLabels";
+import { calcFinalPrice, piecePriceOf, promoInfo } from "../utils/cartMath";
 import { mxToday } from "../utils/dateUtils";
 
 const GRID_CLS = {
@@ -334,10 +334,14 @@ const QuickProductsGrid = React.memo(
         ) : (
           <div className={cn("grid w-full gap-2.5", GRID_CLS[compact ? "compact" : "default"])} onKeyDown={navigateProducts}>
             {visible.map((p) => {
-              const promo = promoInfo(p, 1);
-              const hasPromo = Number(p.price) - Number(promo.unit) > 0.005;
-              const savingPercent = hasPromo ? Math.round((1 - promo.unit / p.price) * 100) : 0;
-              const unitLabel = isContainerUnit(p.sale_unit) ? unitLabels(p.sale_unit)?.badge || "c/u" : p.sale_unit === "weight" ? "kg" : "c/u";
+              const isMultiFormat = isContainerUnit(p.sale_unit);
+              const displayPrice = isMultiFormat ? piecePriceOf(p) : p.price;
+              const promo = isMultiFormat
+                ? { unit: calcFinalPrice(displayPrice, p.discount_percent) }
+                : promoInfo(p, 1);
+              const hasPromo = Number(displayPrice) - Number(promo.unit) > 0.005;
+              const savingPercent = hasPromo ? Math.round((1 - promo.unit / displayPrice) * 100) : 0;
+              const unitLabel = isMultiFormat ? "c/u" : p.sale_unit === "weight" ? "kg" : "c/u";
               return (
                 <div key={p.id}
                   draggable={customizing && tab === "pinned"}
@@ -364,7 +368,7 @@ const QuickProductsGrid = React.memo(
                     <span className="mt-auto flex w-full flex-col gap-1.5 pr-10">
                       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className="text-xl font-bold leading-6 tracking-tight tabular-nums">{fmtMoney(promo.unit)}</span>
-                        {hasPromo && <span className="text-xs tabular-nums text-muted-foreground"><span className="sr-only">Antes </span><s>{fmtMoney(p.price)}</s></span>}
+                        {hasPromo && <span className="text-xs tabular-nums text-muted-foreground"><span className="sr-only">Antes </span><s>{fmtMoney(displayPrice)}</s></span>}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4">
                         <span className="text-muted-foreground">{unitLabel === "c/u" ? "por pieza" : "por " + unitLabel}</span>

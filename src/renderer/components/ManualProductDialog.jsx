@@ -144,7 +144,7 @@ const ManualProductDialog = ({
                     className={cn(
                       "h-9 max-w-full gap-1.5 px-2.5 font-semibold",
                       trimmedName.toLowerCase() === recent.name.toLowerCase() &&
-                        "border-chart-2 bg-primary/10 text-primary ring-2 ring-chart-2/40",
+                        "vt-choice-selected bg-primary/10 text-primary",
                     )}
                   >
                     <span className="truncate">{recent.name}</span>

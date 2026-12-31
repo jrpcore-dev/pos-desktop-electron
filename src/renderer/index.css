@@ -41,6 +41,9 @@
 /* La identidad de la terminal se limita a su propia superficie. */
 .vendia-terminal { --ring: 218 45% 30%; --terminal-blue: 218 45% 28%; }
 .dark .vendia-terminal { --ring: 217 91% 70%; --terminal-blue: 217 91% 70%; }
+/* Las opciones elegidas usan un contorno de tinta, sin halo azul. */
+.vt-choice-selected { border-color: hsl(var(--foreground) / 0.55); }
+.dark .vt-choice-selected { border-color: hsl(var(--foreground) / 0.6); }
 .vendia-terminal .quick-product:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -3px; }
 .vendia-terminal .quick-product-card {
   background: linear-gradient(145deg, hsl(var(--card)) 62%, hsl(var(--terminal-blue) / 0.045));
@@ -111,8 +114,7 @@
 
 .service-catalog-card[aria-pressed="true"] {
   background-color: var(--service-card-selected-bg, #ecf4f8);
-  border-color: var(--service-card-selected-border, #a8c4d4);
-  box-shadow: inset 0 0 0 1px var(--service-card-selected-border, #a8c4d4);
+  border-color: hsl(var(--foreground) / 0.55);
 }
 
 .service-catalog-card:focus-visible {
@@ -126,7 +128,6 @@
 
 .dark .service-catalog-card {
   --service-card-selected-bg: color-mix(in srgb, hsl(var(--card)), hsl(var(--chart-2)) 12%);
-  --service-card-selected-border: hsl(var(--chart-2) / 45%);
   --service-card-focus: hsl(var(--ring));
   --service-card-halo: hsl(199 37% 62% / 25%);
   --service-card-check: hsl(var(--chart-2));
@@ -1533,21 +1534,19 @@ body {
   color: hsl(var(--primary));
 }
 
-/* Identidad de todo modal: el azul se desvanece desde arriba, con medida fija, y el
-   rayo completo queda detrás del contenido. `.vt-plain` lo quita donde estorba. */
+/* Un tinte corto en el encabezado conserva la identidad sin teñir el cuerpo. */
 .dialog-content:not(.vt-plain) {
-  background-image: linear-gradient(to bottom, hsl(var(--chart-2) / calc(var(--vt-wash) * 1.3)), transparent 96px);
+  background-image: linear-gradient(to bottom, hsl(var(--chart-2) / calc(var(--vt-wash) * 0.65)), transparent 88px);
   background-repeat: no-repeat;
 }
 .vt-dialog-bolt {
   position: absolute;
-  z-index: -10;
-  top: 14px;
-  right: 48px;
-  width: 40px;
-  height: 44px;
+  top: 18px;
+  right: 54px;
+  width: 18px;
+  height: 20px;
   color: hsl(var(--chart-2));
-  opacity: 0.16;
+  opacity: 0.48;
   pointer-events: none;
 }
 /* Paneles laterales: la misma identidad, en su encabezado. */
@@ -1778,11 +1777,18 @@ body {
   background-clip: text;
 }
 
-/* ─── Setup Wizard: checkmark de éxito (SÓLO transform + opacity = GPU) ─── */
-/* ─── Scrollbar con color primary (claro y oscuro) ─── */
+/* Barras de scroll: azul de selección en claro; el oscuro conserva su tono. */
+:root {
+  --vt-scroll-thumb: hsl(var(--chart-2) / 0.86);
+  --vt-scroll-thumb-hover: hsl(var(--chart-2));
+}
+.dark {
+  --vt-scroll-thumb: hsl(var(--primary) / 0.6);
+  --vt-scroll-thumb-hover: hsl(var(--primary) / 0.75);
+}
 * {
   scrollbar-width: thin;
-  scrollbar-color: hsl(var(--primary) / 0.6) transparent;
+  scrollbar-color: var(--vt-scroll-thumb) transparent;
 }
 *::-webkit-scrollbar {
   width: 10px;
@@ -1792,12 +1798,12 @@ body {
   background: transparent;
 }
 *::-webkit-scrollbar-thumb {
-  background: hsl(var(--primary) / 0.45);
+  background: var(--vt-scroll-thumb);
   border-radius: 9999px;
   border: 2px solid hsl(var(--background));
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--primary) / 0.75);
+  background: var(--vt-scroll-thumb-hover);
 }
 
 /* Ocultar/adelgazar scrollbar en tiras de tabs (CartTabs) */
@@ -1811,19 +1817,19 @@ body {
 
 .quote-product-scroll {
   scrollbar-width: thin;
-  scrollbar-color: hsl(var(--muted-foreground) / 0.45) transparent;
+  scrollbar-color: var(--vt-scroll-thumb) transparent;
   scrollbar-gutter: stable;
 }
 .quote-product-scroll::-webkit-scrollbar {
   width: 8px;
 }
 .quote-product-scroll::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.45);
+  background: var(--vt-scroll-thumb);
   border: 2px solid hsl(var(--background));
   border-radius: 9999px;
 }
 .quote-product-scroll::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.75);
+  background: var(--vt-scroll-thumb-hover);
 }
 
 /* ─── Toasts (sonner v2): fuente de la UI + renderizado ─── */

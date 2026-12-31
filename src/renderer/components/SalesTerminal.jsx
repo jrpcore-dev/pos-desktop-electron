@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "./ToastProvider";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isContainerUnit, unitLabels } from "../utils/unitLabels";
+import { addPresentation, canIncreaseLine } from "../utils/presentationCart";
 import {
   calcFinalPrice,
   canManualDiscount,
@@ -230,6 +231,7 @@ const SalesTerminal = ({ saleCarts }) => {
     product: null,
     qty: 1,
   });
+  const [lastCapture, setLastCapture] = useState(null);
   const [discountDialog, setDiscountDialog] = useState({
     open: false,
     item: null,
@@ -443,6 +445,7 @@ const processSaleRef = useRef(null);
       result = await window.api.invoke("record-sale", payload);
     }
     if (result.success) {
+      setLastCapture(null);
       if (rechargeLine) {
         setMixedSale({
           ...result, chargedTotal: displayTotal, change,
@@ -704,6 +707,19 @@ const processSaleRef = useRef(null);
         return;
       }
 
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "u" &&
+          lastCapture?.cartId === carts[activeIndex]?.id) {
+        e.preventDefault();
+        setBoxChoiceDialog({
+          open: true,
+          product: lastCapture.product,
+          qty: lastCapture.qty,
+          currentFormat: lastCapture.format,
+          replaceLast: true,
+        });
+        return;
+      }
+
       if (!isBarcodeFocused && !isEditable && !e.ctrlKey && !e.metaKey) {
         if (e.key === "F5") {
           e.preventDefault();
@@ -851,6 +867,7 @@ const processSaleRef = useRef(null);
           const now = Date.now();
           if (now - lastEscRef.current < 400) {
             cartOpsRef.current?.setCart([]);
+            setLastCapture(null);
             cartOpsRef.current?.setPaymentMethod("");
             showNotification("Carrito limpiado", "success");
           }
@@ -948,6 +965,9 @@ if (e.key === "Tab" && !isEditable) {
     navigate,
     focusZone,
     selectedCartItemIndex,
+    lastCapture,
+    carts,
+    activeIndex,
     cashDialogOpen,
     discountDialog.open,
     boxChoiceDialog.open,
@@ -1094,6 +1114,7 @@ if (e.key === "Tab" && !isEditable) {
     }
     loadedQuoteRef.current = quoteId;
     pendingQuoteRef.current = null;
+    setLastCapture(null);
     setCart(quoteRows);
     setPaymentMethod("cash");
     setCustomer(null, null);
@@ -1202,9 +1223,22 @@ if (e.key === "Tab" && !isEditable) {
       !product.isManual
     ) {
       setPendingQty(1);
-      setBoxChoiceDialog({ open: true, product, qty });
+      const result = addPresentation(cartRef.current, product, "piece", qty, pricing, {
+        allowWithoutStock: allowSaleWithoutStock,
+      });
+      if (result.error) {
+        showNotification(result.error, "warning");
+        refocusBarcode();
+        return;
+      }
+      cartRef.current = result.cart;
+      setCart(result.cart);
+      setLastCapture({ product, qty, format: "piece", cartId: carts[activeIndex]?.id });
+      setCartFlashKey(lineKeyOf({ ...product, isBoxItem: false, isPackItem: false }));
+      clearSearch();
       return;
     }
+    setLastCapture(null);
     const special = customerPriceForLine(product, pricing);
     const basePrice = special ?? product.price;
     const effectivePrice =
@@ -1235,7 +1269,6 @@ if (e.key === "Tab" && !isEditable) {
       if (qty !== 1) setPendingQty(1);
       setCartFlashKey(lineKeyOf(product));
       clearSearch();
-      showNotification(`${product.name} agregado al carrito`, "success");
       return;
     }
     if (!allowSaleWithoutStock && product.stock <= 0) {
@@ -1264,7 +1297,6 @@ if (e.key === "Tab" && !isEditable) {
     if (qty !== 1) setPendingQty(1);
     setCartFlashKey(lineKeyOf(productWithDiscount));
     clearSearch();
-    showNotification(`${product.name} agregado al carrito`, "success");
   };
 
   const confirmWeightProduct = () => {
@@ -1311,76 +1343,33 @@ if (e.key === "Tab" && !isEditable) {
     setWeightDialog({ open: false, product: null });
     setWeightAmount("");
     clearSearch();
-    showNotification(
-      `${kg.toFixed(3)} kg de ${product.name} agregado`,
-      "success",
-    );
   };
 
   const confirmBoxChoice = (choice) => {
-    const { product, qty = 1 } = boxChoiceDialog;
-    const isBox = choice === "box";
-    const isPack = choice === "pack";
-    const containerNoun =
-      unitLabels(product.sale_unit)?.containerNoun || "Caja";
-    const needPieces = isBox
-      ? product.box_qty || 1
-      : isPack
-        ? product.pack_qty || 1
-        : 1;
-    if (
-      !allowSaleWithoutStock &&
-      product.stock - committedStockFor(product, cartRef.current) <
-        needPieces * qty
-    ) {
-      setBoxChoiceDialog({ open: false, product: null });
-      refocusBarcode();
-      showNotification("Stock insuficiente", "warning");
-      return;
+    const { product, qty = 1, replaceLast = false, currentFormat = "piece" } = boxChoiceDialog;
+    if (!product) return false;
+    if (replaceLast && (lastCapture?.cartId !== carts[activeIndex]?.id ||
+        lastCapture.product.id !== product.id || lastCapture.format !== currentFormat ||
+        lastCapture.qty !== qty)) {
+      showNotification("La última captura ya cambió; vuelve a escanear el producto", "warning");
+      return false;
     }
-    const chosenUnitPrice = isBox
-      ? product.box_price
-      : isPack
-        ? packPriceOf(product)
-        : piecePriceOf(product);
-    const lineSpecial = customerPriceForLine(product, pricing, { isBox, isPack });
-    const unitPrice = lineSpecial ?? chosenUnitPrice;
-    const effectivePrice =
-      lineSpecial ?? calcFinalPrice(unitPrice, product.discount_percent);
-    const item = {
-      ...product,
-      finalPrice: effectivePrice,
-      quantity: qty,
-      isBoxItem: isBox,
-      isPackItem: isPack,
-      price: unitPrice,
-      catalogPrice: chosenUnitPrice,
-      customerPriced: lineSpecial != null,
-      prices: product.prices || [],
-    };
-    setCart((prev) => {
-      const existingIndex = prev.findIndex(
-        (i) =>
-          i.id === product.id &&
-          i.isBoxItem === isBox &&
-          i.isPackItem === isPack,
-      );
-      if (existingIndex !== -1) {
-        const updated = [...prev];
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + qty,
-        };
-        return updated;
-      }
-      return [...prev, item];
+    const result = addPresentation(cartRef.current, product, choice, qty, pricing, {
+      replace: replaceLast ? { format: currentFormat, qty } : null,
+      allowWithoutStock: allowSaleWithoutStock,
     });
+    if (result.error) {
+      showNotification(result.error, "warning");
+      return false;
+    }
+    cartRef.current = result.cart;
+    setCart(result.cart);
+    setLastCapture(replaceLast
+      ? { ...lastCapture, format: choice }
+      : null);
     setBoxChoiceDialog({ open: false, product: null });
     clearSearch();
-    showNotification(
-      `${isBox ? containerNoun : isPack ? "Paquete" : "Pieza"} de ${product.name} agregado`,
-      "success",
-    );
+    return true;
   };
 
   const handleBarcodeSubmit = async (event) => {
@@ -1516,24 +1505,28 @@ if (e.key === "Tab" && !isEditable) {
   };
 
   const handleNewSale = () => {
+    setLastCapture(null);
     newSale();
     resetSearchState();
     refocusBarcode();
   };
 
   const handleSwitchCart = (index) => {
+    setLastCapture(null);
     switchCart(index);
     resetSearchState();
     refocusBarcode();
   };
 
   const handleCancelCart = (index) => {
+    setLastCapture(null);
     cancelCart(index);
     resetSearchState();
     refocusBarcode();
   };
 
   const updateQuantity = useCallback((item, delta) => {
+    setLastCapture(null);
     if (item.recharge) {
       if (delta < 0) setCart((items) => items.filter((line) => line.id !== item.id));
       return;
@@ -1551,9 +1544,10 @@ if (e.key === "Tab" && !isEditable) {
           // Kilos con 3 decimales: 2.4 + 0.1 en JS da 2.5000000000000004.
           const newQty = Math.round((it.quantity + delta * step) * 1000) / 1000;
           if (newQty <= 0) return null;
-          const qty = allowSaleWithoutStock
-            ? newQty
-            : Math.min(newQty, it.stock || 999);
+          if (delta > 0 && !canIncreaseLine(prev, it, newQty - it.quantity, allowSaleWithoutStock)) {
+            return it;
+          }
+          const qty = newQty;
           const disc = it.discount || 0;
           const fp =
             disc > 0 && qty > 0
@@ -1567,6 +1561,7 @@ if (e.key === "Tab" && !isEditable) {
 
   const removeFromCart = useCallback(
     (item) => {
+      setLastCapture(null);
       setCart((prev) =>
         prev.filter(
           (it) =>
@@ -1575,9 +1570,8 @@ if (e.key === "Tab" && !isEditable) {
             it.isPackItem !== item.isPackItem,
         ),
       );
-      showNotification("Producto eliminado del carrito", "info");
     },
-    [setCart, showNotification],
+    [setCart],
   );
 
   const removeWithCollapse = useCallback(
@@ -1682,6 +1676,7 @@ if (e.key === "Tab" && !isEditable) {
   };
 
   const handleDrawerDone = () => {
+    setLastCapture(null);
     setWaitingDrawer(false);
     setCashDialogOpen(false);
     setCart([]);
@@ -1863,7 +1858,10 @@ if (e.key === "Tab" && !isEditable) {
             variant="ghost"
             size="icon-sm"
             aria-label="Vaciar carrito"
-            onClick={() => setCart([])}
+            onClick={() => {
+              setLastCapture(null);
+              setCart([]);
+            }}
             className="h-9 w-9 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 size={18} />
@@ -1934,6 +1932,20 @@ if (e.key === "Tab" && !isEditable) {
                       onQuantityChange={updateQuantity}
                       onRemove={removeWithCollapse}
                       onDiscount={openDiscountDialog}
+                      onChangeLastFormat={
+                        lastCapture?.cartId === carts[activeIndex]?.id &&
+                        lastCapture.product.id === item.id &&
+                        (item.isBoxItem ? "box" : item.isPackItem ? "pack" : "piece") === lastCapture.format &&
+                        item.quantity >= lastCapture.qty
+                          ? () => setBoxChoiceDialog({
+                              open: true,
+                              product: lastCapture.product,
+                              qty: lastCapture.qty,
+                              currentFormat: lastCapture.format,
+                              replaceLast: true,
+                            })
+                          : undefined
+                      }
                       round={isCashPayment && !item.recharge ? roundCash : noRound}
                       flash={cartFlashKey === lineKeyOf(item)}
                     />
@@ -1956,7 +1968,7 @@ if (e.key === "Tab" && !isEditable) {
         </div>}
 
         <div
-          className="sticky bottom-0 z-20 border-t border-border p-3 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.10)] bg-gradient-to-t from-transparent via-card/60 to-card"
+          className="sticky bottom-0 z-20 border-t border-border px-2 pb-2 pt-3 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.10)] bg-gradient-to-t from-transparent via-card/60 to-card"
         >
           {/* Totales tipo ticket */}
           <div className="mb-2.5 flex flex-col gap-0.5">
@@ -2002,10 +2014,10 @@ if (e.key === "Tab" && !isEditable) {
           {/* Métodos de pago */}
           <div
             className={cn(
-              "mb-2 flex gap-1 rounded-xl bg-sidebar p-1 transition-all duration-150",
+              "mb-2 flex gap-0.5 rounded-xl bg-sidebar p-0.5 transition-all duration-150",
               focusZone === "payment"
-                ? "ring-2 ring-ring ring-inset"
-                : "ring-2 ring-transparent ring-inset",
+                ? "ring-1 ring-foreground/25 ring-inset"
+                : "ring-1 ring-transparent ring-inset",
             )}
           >
             <button
@@ -2013,9 +2025,9 @@ if (e.key === "Tab" && !isEditable) {
               onClick={() => handlePayClick("cash")}
               title="Efectivo"
               className={cn(
-                "flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg border transition-colors duration-150 cursor-pointer",
+                "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/70",
                 paymentMethod === "cash"
-                  ? "border-chart-2 bg-card text-foreground shadow-sm ring-2 ring-chart-2/40"
+                  ? "vt-choice-selected bg-card text-foreground shadow-sm"
                   : "border-transparent bg-transparent text-foreground/70 hover:bg-card/70 hover:text-foreground",
               )}
             >
@@ -2027,9 +2039,9 @@ if (e.key === "Tab" && !isEditable) {
               onClick={() => handlePayClick("card")}
               title="Tarjeta"
               className={cn(
-                "flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg border transition-colors duration-150 cursor-pointer",
+                "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/70",
                 paymentMethod === "card"
-                  ? "border-chart-2 bg-card text-foreground shadow-sm ring-2 ring-chart-2/40"
+                  ? "vt-choice-selected bg-card text-foreground shadow-sm"
                   : "border-transparent bg-transparent text-foreground/70 hover:bg-card/70 hover:text-foreground",
               )}
             >
@@ -2041,9 +2053,9 @@ if (e.key === "Tab" && !isEditable) {
               onClick={() => handlePayClick("transfer")}
               title="Transferencia"
               className={cn(
-                "flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg border transition-colors duration-150 cursor-pointer",
+                "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/70",
                 paymentMethod === "transfer"
-                  ? "border-chart-2 bg-card text-foreground shadow-sm ring-2 ring-chart-2/40"
+                  ? "vt-choice-selected bg-card text-foreground shadow-sm"
                   : "border-transparent bg-transparent text-foreground/70 hover:bg-card/70 hover:text-foreground",
               )}
             >
@@ -2055,9 +2067,9 @@ if (e.key === "Tab" && !isEditable) {
                 type="button"
                 onClick={() => handlePayClick("credit")}
                 className={cn(
-                  "flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg border transition-colors duration-150 cursor-pointer",
+                  "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/70",
                   paymentMethod === "credit"
-                    ? "border-chart-2 bg-card text-foreground shadow-sm ring-2 ring-chart-2/40"
+                    ? "vt-choice-selected bg-card text-foreground shadow-sm"
                     : "border-transparent bg-transparent text-foreground/70 hover:bg-card/70 hover:text-foreground",
                 )}
               >
@@ -2075,7 +2087,7 @@ if (e.key === "Tab" && !isEditable) {
                 if (paymentMethod === "cash") setCashDialogOpen(true);
                 else processSale(paymentMethod);
               }}
-              className="terminal-charge w-full min-h-[56px] px-4 py-4 text-lg font-semibold rounded-xl shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:shadow-none"
+              className="terminal-charge h-16 w-full rounded-xl px-3 py-0 text-xl font-semibold shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:shadow-none"
             >
               {/* Slots laterales de ancho igual (w-10) → el "Cobrar" del centro
                   queda ópticamente alineado, no desplazado por un ícono pequeño
@@ -2138,6 +2150,9 @@ if (e.key === "Tab" && !isEditable) {
 
       <BoxChoiceDialog
         open={boxChoiceDialog.open}
+        replaceLast={boxChoiceDialog.replaceLast}
+        captureQty={boxChoiceDialog.qty}
+        currentFormat={boxChoiceDialog.currentFormat}
         onClose={() => {
           setBoxChoiceDialog({ open: false, product: null });
           refocusBarcode();

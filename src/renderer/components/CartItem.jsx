@@ -21,6 +21,7 @@ import {
   Plus,
   Trash2,
   Percent,
+  ArrowLeftRight,
 } from "lucide-react";
 
 // Badge compacto del carrito (misma altura en todas las filas).
@@ -32,8 +33,8 @@ const cap = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 const unitBadgeLabel = (item) => {
   if (item.isWeightItem) return { label: "kg", variant: "unit" };
   if (item.isBoxItem)
-    return { label: cap(unitLabels(item.sale_unit)?.badge || "caja"), variant: "unit" };
-  if (item.isPackItem) return { label: "Paquete", variant: "unit" };
+    return { label: `${cap(unitLabels(item.sale_unit)?.badge || "caja")}${item.box_qty > 0 ? ` · ${item.box_qty} pz` : ""}`, variant: "unit" };
+  if (item.isPackItem) return { label: `Paquete${item.pack_qty > 0 ? ` · ${item.pack_qty} pz` : ""}`, variant: "unit" };
   if (item.sale_unit && isContainerUnit(item.sale_unit))
     return { label: "Pieza", variant: "unit" };
   return null;
@@ -59,6 +60,7 @@ const CartItem = React.memo(
     onQuantityChange,
     onRemove,
     onDiscount,
+    onChangeLastFormat,
     round,
     flash = false,
   }) => {
@@ -217,6 +219,23 @@ const CartItem = React.memo(
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {onChangeLastFormat && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChangeLastFormat();
+                }}
+                className="h-9 w-9 shrink-0 text-muted-foreground hover:bg-primary/10 hover:text-primary [&_svg]:!size-[16px]"
+                aria-label={`Cambiar formato de la última captura de ${item.name}`}
+                aria-keyshortcuts="Control+Shift+U"
+                title="Cambiar formato de la última captura · Ctrl+Mayús+U"
+              >
+                <ArrowLeftRight size={16} aria-hidden="true" />
+              </Button>
+            )}
             {canManualDiscount(item) && (
               <Button
                 variant="ghost"

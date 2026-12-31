@@ -221,7 +221,7 @@ const DiscountDialog = ({
                   className={cn(
                     "h-11 font-semibold tabular-nums",
                     parseFloat(byPercent ? percent : value) === quick &&
-                      "border-chart-2 bg-primary/10 text-primary ring-2 ring-chart-2/40",
+                      "vt-choice-selected bg-primary/10 text-primary",
                   )}
                 >
                   {byPercent ? `${quick}%` : `$${quick}`}
