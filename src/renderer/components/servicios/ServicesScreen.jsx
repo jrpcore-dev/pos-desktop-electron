@@ -391,37 +391,55 @@ const ServicesScreen = ({ onAddRecharge }) => {
 const LOW_BALANCE_CENTS = 200 * 100;
 const Balance = ({ label, cents = null, warnLow = true, info = false }) => {
   const known = Number.isFinite(cents);
-  const low = warnLow && known && cents < LOW_BALANCE_CENTS;
+  const empty = warnLow && known && cents <= 0;
+  const low = warnLow && known && !empty && cents < LOW_BALANCE_CENTS;
   return (
     <Hint
       label={
-        low
-          ? "Saldo bajo en Taecel: recarga la bolsa pronto"
-          : info
-            ? "Comisión por cobrar; no paga ventas ni traspasos"
-            : undefined
+        empty
+          ? "Saldo insuficiente en esta bolsa. Recarga tu cuenta Taecel."
+          : low
+            ? "Saldo bajo en Taecel: recarga la bolsa pronto"
+            : info
+              ? "Comisión por cobrar; no paga ventas ni traspasos"
+              : undefined
       }
     >
     <span
-      tabIndex={low ? 0 : undefined}
-      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] bg-muted/60 pl-2.5 pr-3 text-xs ring-1 ring-border/65"
+      tabIndex={empty || low ? 0 : undefined}
+      className={cn(
+        "inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] bg-muted/60 pl-2.5 pr-3 text-xs ring-1",
+        empty ? "ring-destructive/40" : "ring-border/65",
+      )}
     >
       <span
         className={cn(
           "size-2 rounded-full",
-          info ? "bg-muted-foreground/50" : low ? "bg-warning" : "bg-success",
+          info
+            ? "bg-muted-foreground/50"
+            : empty
+              ? "bg-destructive"
+              : low
+                ? "bg-warning"
+                : "bg-success",
         )}
         aria-hidden
       />
       <span className="text-muted-foreground">{label}</span>
-      <b
-        className={cn(
-          "text-[13px] font-bold tabular-nums",
-          low ? "text-amber-700 dark:text-warning" : "text-foreground",
-        )}
-      >
-        {known ? money(cents) : "—"}
-      </b>
+      {empty ? (
+        <b className="text-[13px] font-bold text-destructive dark:text-red-400">
+          Sin saldo
+        </b>
+      ) : (
+        <b
+          className={cn(
+            "text-[13px] font-bold tabular-nums",
+            low ? "text-amber-700 dark:text-warning" : "text-foreground",
+          )}
+        >
+          {known ? money(cents) : "—"}
+        </b>
+      )}
     </span>
     </Hint>
   );
