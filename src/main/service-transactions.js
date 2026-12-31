@@ -426,8 +426,12 @@ const createServiceTransactions = ({
         comisionCents: result.comisionCents,
         applied: true,
       });
-      if (Number(result.saldoFinalCents) >= 0) {
-        taecel.rememberBalanceFromStatus(first.category_id, result.saldoFinalCents);
+      if (result.saldoFinalCents != null && Number(result.saldoFinalCents) >= 0) {
+        taecel.rememberBalanceFromStatus(
+          first.category_id,
+          result.saldoFinalCents,
+          result.bolsa,
+        );
       }
       touch(["sales", "service_transactions"]);
       return getForSettlement(first);
@@ -570,8 +574,16 @@ const createServiceTransactions = ({
     });
 
     const out = run();
-    if (out.row && Number(result.saldoFinalCents) >= 0) {
-      taecel.rememberBalanceFromStatus(out.row.category_id, result.saldoFinalCents);
+    if (
+      out.row &&
+      result.saldoFinalCents != null &&
+      Number(result.saldoFinalCents) >= 0
+    ) {
+      taecel.rememberBalanceFromStatus(
+        out.row.category_id,
+        result.saldoFinalCents,
+        result.bolsa,
+      );
     }
     if (out.saleError) {
       logger("sale-create", out.saleError);

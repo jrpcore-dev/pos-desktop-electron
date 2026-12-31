@@ -82,8 +82,10 @@ const ServicesScreen = ({ onAddRecharge }) => {
       if (res?.ok && catalog?.ok) {
         setProvider({
           state: "live",
+          universalCents: res.universalCents,
           airtimeCents: res.airtimeCents,
           servicesCents: res.servicesCents,
+          commissionCents: res.commissionCents,
         });
       } else {
         const failed = !res?.ok ? res : catalog;
@@ -234,8 +236,29 @@ const ServicesScreen = ({ onAddRecharge }) => {
             <div role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-center gap-2">
               {provider.state === "live" ? (
                 <>
-                  <Balance label="Tiempo aire" cents={provider.airtimeCents} />
-                  <Balance label="Servicios" cents={provider.servicesCents} />
+                  <Balance label="Saldo Universal" cents={provider.universalCents} />
+                  {provider.airtimeCents > 0 && (
+                    <Balance
+                      label="Tiempo aire 2026"
+                      cents={provider.airtimeCents}
+                      warnLow={false}
+                    />
+                  )}
+                  {provider.servicesCents > 0 && (
+                    <Balance
+                      label="Servicios 2026"
+                      cents={provider.servicesCents}
+                      warnLow={false}
+                    />
+                  )}
+                  {provider.commissionCents > 0 && (
+                    <Balance
+                      label="Comisiones"
+                      cents={provider.commissionCents}
+                      warnLow={false}
+                      info
+                    />
+                  )}
                 </>
               ) : (
                 <span className="inline-flex h-9 min-w-0 items-center gap-2 rounded-[9px] bg-muted/60 px-3 text-xs ring-1 ring-border/65">
@@ -363,19 +386,41 @@ const ServicesScreen = ({ onAddRecharge }) => {
 };
 
 // Saldo de una bolsa de Taecel; en ámbar cuando ya alcanza para poco.
+// El Saldo Universal (ID 6) es el operativo; los saldos 2026 (ID 1 y 2) sólo
+// se muestran mientras les quede algo y Comisiones (ID 5) es informativo.
 const LOW_BALANCE_CENTS = 200 * 100;
-const Balance = ({ label, cents = 0 }) => {
-  const low = cents < LOW_BALANCE_CENTS;
+const Balance = ({ label, cents = null, warnLow = true, info = false }) => {
+  const known = Number.isFinite(cents);
+  const low = warnLow && known && cents < LOW_BALANCE_CENTS;
   return (
-    <Hint label={low ? "Saldo bajo en Taecel: recarga la bolsa pronto" : undefined}>
+    <Hint
+      label={
+        low
+          ? "Saldo bajo en Taecel: recarga la bolsa pronto"
+          : info
+            ? "Comisión por cobrar; no paga ventas ni traspasos"
+            : undefined
+      }
+    >
     <span
       tabIndex={low ? 0 : undefined}
       className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] bg-muted/60 pl-2.5 pr-3 text-xs ring-1 ring-border/65"
     >
-      <span className={cn("size-2 rounded-full", low ? "bg-warning" : "bg-success")} aria-hidden />
+      <span
+        className={cn(
+          "size-2 rounded-full",
+          info ? "bg-muted-foreground/50" : low ? "bg-warning" : "bg-success",
+        )}
+        aria-hidden
+      />
       <span className="text-muted-foreground">{label}</span>
-      <b className={cn("text-[13px] font-bold tabular-nums", low ? "text-amber-700 dark:text-warning" : "text-foreground")}>
-        {money(cents || 0)}
+      <b
+        className={cn(
+          "text-[13px] font-bold tabular-nums",
+          low ? "text-amber-700 dark:text-warning" : "text-foreground",
+        )}
+      >
+        {known ? money(cents) : "—"}
       </b>
     </span>
     </Hint>

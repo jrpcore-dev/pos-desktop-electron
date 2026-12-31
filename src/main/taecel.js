@@ -38,6 +38,8 @@ const CATALOG_AT_SETTING = "taecel_catalog_at";
 const LAST_ERROR_SETTING = "taecel_last_error";
 
 const BALANCE_TTL_MS = 5 * 60 * 1000; // 5 min (doc: 5–10 min)
+// Versión del caché de saldos. Cambió la forma en 2027 (ID 5 y 6, fuera ID 3).
+const BALANCE_CACHE_VERSION = 2;
 const CATALOG_TTL_MS = 24 * 60 * 60 * 1000; // 1 vez al día
 const CATALOG_COOLDOWN_MS = 60 * 60 * 1000; // refresco manual: 1/hora
 const SALES_TTL_MS = 5 * 60 * 1000;
@@ -181,24 +183,44 @@ const carrierRank = (name) => {
   return i === -1 ? 999 : i;
 };
 
+// Taecel devuelve los saldos como filas { ID, Bolsa, Saldo }. Se busca cada
+// uno por su ID (nunca por posición ni por nombre):
+//   1 Tiempo Aire (saldo 2026), 2 Pago de Servicios, 5 Comisiones
+//   (informativo) y 6 Saldo Universal (el operativo desde 2027).
 const normalizeBalance = (data) => {
   const rows = Array.isArray(data) ? data : data && typeof data === "object" ? [data] : [];
   let airtimeCents = null;
   let servicesCents = null;
-  let cfdiCents = null;
+  let commissionCents = null;
+  let universalCents = null;
   for (const row of rows) {
-    const id = String(row.ID ?? row.id ?? "");
-    const name = slug(row.Bolsa ?? row.bolsa ?? "");
+    if (!row || typeof row !== "object") continue;
+    const id = String(row.ID ?? row.id ?? "").trim();
     const cents = parseMoneyToCents(row.Saldo ?? row.saldo);
-    if (id === "1" || name.includes("tiempo aire") || name.includes("recarga")) {
-      airtimeCents = cents;
-    } else if (id === "2" || name.includes("servicio")) {
-      servicesCents = cents;
-    } else if (id === "3" || name.includes("timbre")) {
-      cfdiCents = cents;
-    }
+    if (id === "1") airtimeCents = cents;
+    else if (id === "2") servicesCents = cents;
+    else if (id === "5") commissionCents = cents;
+    else if (id === "6") universalCents = cents;
   }
-  return { airtimeCents, servicesCents, cfdiCents };
+  return { airtimeCents, servicesCents, commissionCents, universalCents };
+};
+
+const isValidBalanceCache = (cached) =>
+  !!cached &&
+  typeof cached === "object" &&
+  Number(cached.version) === BALANCE_CACHE_VERSION;
+
+// Bolsa que reporta StatusTXN/getSales -> campo del caché de saldos.
+const balanceFieldForBolsa = (bolsa) => {
+  const raw = slug(bolsa)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (!raw) return null;
+  if (raw === "1" || raw.includes("tiempo aire")) return "airtimeCents";
+  if (raw === "2" || raw.includes("servicio")) return "servicesCents";
+  if (raw === "5" || raw.includes("comision")) return "commissionCents";
+  if (raw === "6" || raw.includes("universal")) return "universalCents";
+  return null;
 };
 
 const getField = (data, names) => {
@@ -630,7 +652,8 @@ const createTaecel = ({
         error: "Taecel no está configurado",
       };
     }
-    const cached = safeJson(getSetting(BALANCE_SETTING), null);
+    const cachedRaw = safeJson(getSetting(BALANCE_SETTING), null);
+    const cached = isValidBalanceCache(cachedRaw) ? cachedRaw : null;
     const cachedAt = cached && Number(cached.at) ? Number(cached.at) : 0;
     if (!force && cached && Date.now() - cachedAt < BALANCE_TTL_MS) {
       return { ok: true, ...cached, cached: true, stale: false };
@@ -639,7 +662,12 @@ const createTaecel = ({
       const { httpStatus, json } = await call("getBalance", creds, 15000);
       if (json.success && Number(json.error) === 0) {
         const balance = normalizeBalance(json.data);
-        const next = { ...balance, at: Date.now(), source: "getBalance" };
+        const next = {
+          ...balance,
+          version: BALANCE_CACHE_VERSION,
+          at: Date.now(),
+          source: "getBalance",
+        };
         setSetting(BALANCE_SETTING, JSON.stringify(next));
         clearLastError();
         return { ok: true, ...next, cached: false, stale: false, httpStatus };
@@ -924,7 +952,8 @@ const createTaecel = ({
 
   const getStatus = () => {
     const creds = readCredentials();
-    const balance = safeJson(getSetting(BALANCE_SETTING), null);
+    const balanceRaw = safeJson(getSetting(BALANCE_SETTING), null);
+    const balance = isValidBalanceCache(balanceRaw) ? balanceRaw : null;
     const lastError = safeJson(getSetting(LAST_ERROR_SETTING), null);
     const catalogAt = Number(getSetting(CATALOG_AT_SETTING) || 0) || null;
     return {
@@ -938,20 +967,37 @@ const createTaecel = ({
     };
   };
 
-  const rememberBalanceFromStatus = (categoryId, cents) => {
+  // StatusTXN reporta el saldo final de la bolsa que pagó la operación. Se usa
+  // el campo `Bolsa` de la respuesta para saber cuál es; ya no se infiere por
+  // categoría porque desde 2027 el Saldo Universal paga todo. Si la respuesta
+  // no identifica la bolsa, se invalida el caché en vez de escribir el saldo
+  // en el lugar equivocado.
+  const rememberBalanceFromStatus = (_categoryId, cents, bolsa = null) => {
+    if (cents == null || cents === "") return;
     const saldo = Number(cents);
     if (!Number.isFinite(saldo) || saldo < 0) return;
-    const cached = safeJson(getSetting(BALANCE_SETTING), null) || {
-      airtimeCents: null,
-      servicesCents: null,
-      cfdiCents: null,
-    };
-    const next = { ...cached, at: Date.now(), source: "StatusTXN" };
-    if (Number(categoryId) === 3 || Number(categoryId) === 4) {
-      next.servicesCents = saldo;
-    } else {
-      next.airtimeCents = saldo;
+    const field = balanceFieldForBolsa(bolsa);
+    if (!field) {
+      deleteSetting(BALANCE_SETTING);
+      return;
     }
+    const cachedRaw = safeJson(getSetting(BALANCE_SETTING), null);
+    const base = isValidBalanceCache(cachedRaw)
+      ? cachedRaw
+      : {
+          version: BALANCE_CACHE_VERSION,
+          airtimeCents: null,
+          servicesCents: null,
+          commissionCents: null,
+          universalCents: null,
+        };
+    const next = {
+      ...base,
+      version: BALANCE_CACHE_VERSION,
+      at: Date.now(),
+      source: "StatusTXN",
+    };
+    next[field] = saldo;
     setSetting(BALANCE_SETTING, JSON.stringify(next));
   };
 
