@@ -210,18 +210,7 @@ const isValidBalanceCache = (cached) =>
   typeof cached === "object" &&
   Number(cached.version) === BALANCE_CACHE_VERSION;
 
-// Bolsa que reporta StatusTXN/getSales -> campo del caché de saldos.
-const balanceFieldForBolsa = (bolsa) => {
-  const raw = slug(bolsa)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-  if (!raw) return null;
-  if (raw === "1" || raw.includes("tiempo aire")) return "airtimeCents";
-  if (raw === "2" || raw.includes("servicio")) return "servicesCents";
-  if (raw === "5" || raw.includes("comision")) return "commissionCents";
-  if (raw === "6" || raw.includes("universal")) return "universalCents";
-  return null;
-};
+
 
 const getField = (data, names) => {
   const wanted = names.map((n) => n.toLowerCase().replace(/[\s_]/g, ""));
@@ -967,38 +956,14 @@ const createTaecel = ({
     };
   };
 
-  // StatusTXN reporta el saldo final de la bolsa que pagó la operación. Se usa
-  // el campo `Bolsa` de la respuesta para saber cuál es; ya no se infiere por
-  // categoría porque desde 2027 el Saldo Universal paga todo. Si la respuesta
-  // no identifica la bolsa, se invalida el caché en vez de escribir el saldo
-  // en el lugar equivocado.
-  const rememberBalanceFromStatus = (_categoryId, cents, bolsa = null) => {
-    if (cents == null || cents === "") return;
-    const saldo = Number(cents);
-    if (!Number.isFinite(saldo) || saldo < 0) return;
-    const field = balanceFieldForBolsa(bolsa);
-    if (!field) {
+  // `StatusTXN.Bolsa` indica el tipo de producto (recarga/servicio), no el
+  // saldo que pagó; `Saldo Final` es el de la bolsa que pagó, pero la API no
+  // expone su ID. Se invalida el caché para que el siguiente getBalance traiga
+  // los cuatro saldos reales en vez de escribirlo en la bolsa equivocada.
+  const rememberBalanceFromStatus = (_categoryId, _cents, _bolsa = null) => {
+    try {
       deleteSetting(BALANCE_SETTING);
-      return;
-    }
-    const cachedRaw = safeJson(getSetting(BALANCE_SETTING), null);
-    const base = isValidBalanceCache(cachedRaw)
-      ? cachedRaw
-      : {
-          version: BALANCE_CACHE_VERSION,
-          airtimeCents: null,
-          servicesCents: null,
-          commissionCents: null,
-          universalCents: null,
-        };
-    const next = {
-      ...base,
-      version: BALANCE_CACHE_VERSION,
-      at: Date.now(),
-      source: "StatusTXN",
-    };
-    next[field] = saldo;
-    setSetting(BALANCE_SETTING, JSON.stringify(next));
+    } catch (err) {}
   };
 
   const clearSalesCache = () => salesCache.clear();
